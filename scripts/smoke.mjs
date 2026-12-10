@@ -47,6 +47,7 @@ const proc = spawn(chrome, [
   '--no-first-run',
   '--no-default-browser-check',
   '--disable-gpu',
+  '--window-size=1440,900', // a desktop's: Studio beside the log, its editors full size
   ...(ci ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
   'about:blank',
 ], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -63,7 +64,8 @@ process.on('exit', cleanup);
 
 // The DevTools endpoint, once Chrome is up.
 let target;
-for (let i = 0; i < 50 && !target; i++) {
+// A busy CI runner can take well over 10 s to start Chrome.
+for (let i = 0; i < 150 && !target; i++) {
   await wait(200);
   try {
     const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();

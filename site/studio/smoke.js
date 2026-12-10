@@ -36,6 +36,7 @@ async function until(cond, ms = 6000, what = 'condition') {
     if (v) return v;
     if (performance.now() > end) {
       // What the page says, to tell why (the status line, the pane's own message).
+      if (typeof what === 'function') what = what();
       const said = [doc.getElementById('status')?.textContent, doc.querySelector('#pane .gizmo-fallback-note, #pane .ps-note')?.textContent]
         .filter(Boolean).join(' / ').trim().slice(0, 300);
       throw new Error(`timed out waiting for ${what}${said ? ` (page: ${said})` : ''}`);
@@ -61,7 +62,7 @@ const expect = (cond, msg) => {
 };
 
 async function openTab(label) {
-  const b = await until(() => $$('#tabs button').find((x) => x.textContent === label), 6000, `tab ${label}`);
+  const b = await until(() => $$('#tabs button').find((x) => x.textContent.replace(/\d+$/, '') === label), 6000, `tab ${label}`);
   b.click();
   await wait(400);
 }
@@ -72,15 +73,22 @@ async function gizmoCard(id) {
   return until(() => $$('dialog[open] .ps-gizmo-card').find((c) => c.textContent.includes(`${id}@`)), 4000, `gizmo ${id} in the menu`);
 }
 
-/** A new instance `slug` of gizmo `id`, from the gizmo menu (which also shows its description). */
-/** A new instance of gizmo `id`, from its example unless `empty`. */
-async function newInstance(id, slug, { empty = false } = {}) {
-  const card = await gizmoCard(id);
-  expect(card.querySelector('.ps-gizmo-desc')?.textContent, `gizmo ${id} has no description`);
-  button('New instance…', card).click();
+/** A new instance `slug` of gizmo `id` (“+ New instance”, which asks for the gizmo and shows
+ * its description): from its example `example` (default: its first), from a generator (`from`:
+ * the source block), or `empty`. */
+async function newInstance(id, slug, { empty = false, example, from } = {}) {
+  button('+ New instance', doc.getElementById('instances')).click();
   const d = await until(() => doc.getElementById('newDialog').open && doc.getElementById('newDialog'), 6000, 'the new-instance dialog');
+  const type = d.querySelector('#newType');
+  type.value = id;
+  type.dispatchEvent(new Event('change'));
+  expect(type.value === id, `no gizmo ${id} to pick: ${[...type.options].map((o) => o.value).join(', ')}`);
+  expect(d.querySelector('#newTypeDesc').textContent, `gizmo ${id} has no description`);
+  const start = d.querySelector('#newStart');
+  const want = empty ? '' : from ? `from:${from}` : example ? `ex:${example}` : [...start.options].find((o) => o.value.startsWith('ex:'))?.value;
+  start.value = want;
+  expect(want != null && start.value === want, `no start ${want} for ${id}: ${[...start.options].map((o) => o.value).join(', ')}`);
   d.querySelector('#newSlug').value = slug;
-  d.querySelector(empty ? '#newEmpty' : '#newExample').checked = true;
   [...d.querySelectorAll('button')].pop().click();
   await until(() => doc.querySelector('#instances button.on')?.firstChild?.textContent === slug, 8000, `instance ${slug}`);
   await wait(800);
@@ -113,10 +121,17 @@ async function run() {
     expect(!chips.length, `instances: ${chips.map((b) => b.textContent).join(',')}`);
   });
 
-  await check('an empty state machine opens with its missing drawing reported', async () => {
+  await check('an empty state machine opens with no states, its missing drawing reported; + State adds the first', async () => {
     await newInstance('fsm', 'smoke-empty', { empty: true });
     expect(tabs().some((t) => t.startsWith('State machine')), `tabs are ${tabs().join(' | ')}`);
     await until(() => /problem/.test(text('#status')), 6000, 'the missing drawing to be reported');
+    await openTab('State machine');
+    await until(() => /No states yet/.test(doc.querySelector('#pane .studio-fsm-hint')?.textContent || ''), 6000, 'no states');
+    expect(!doc.querySelector('#pane .studio-fsm-svg [data-state]'), 'a state in the new machine');
+    button('+ State', doc.getElementById('pane')).click();
+    await until(() => doc.querySelector('#pane .studio-fsm-svg [data-state="s1"]'), 4000, 'the first state');
+    // It is where the machine starts (drawn as the initial one).
+    await until(() => doc.querySelector('#pane .studio-fsm-svg [data-state="s1"].initial'), 3000, 's1 the initial state');
   });
 
   await check('state machine: a new instance is the traffic light, with Drawing | State machine | Preview', async () => {
@@ -127,30 +142,40 @@ async function run() {
     expect(ids.includes('red-on') && ids.includes('walk'), `drawing ids: ${ids.join(',')}`);
   });
 
-  await check('the state graph is drawn by the package, and a click on a state selects it', async () => {
-    await openTab('State machine');
-    const nodes = await until(() => { const n = $$('#pane .studio-fsm-svg [data-state]'); return n.length >= 2 && n; }, 6000, 'the graph');
-    const other = nodes.find((n) => !n.classList.contains('live'));
-    other.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    const id = other.dataset.state;
-    await until(() => doc.querySelector(`#pane .studio-fsm-svg [data-state="${id}"]`)?.classList.contains('live'), 3000, `state ${id} selected`);
-  });
-
   // Pointer events at the centre of an element (or offset from it).
   const centre = (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
   const pointer = (type, target, { x, y }) =>
     target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 7, clientX: x, clientY: y }));
+
+  await check('the state graph is drawn by the package, and a click on a state selects it', async () => {
+    await openTab('State machine');
+    const nodes = await until(() => { const n = $$('#pane .studio-fsm-svg [data-state]'); return n.length >= 2 && n; }, 6000, 'the graph');
+    // As a browser sends a real click: the press captures the pointer on the graph's box, so the
+    // click lands on the box, not on the state.
+    const other = nodes.find((n) => !n.classList.contains('live'));
+    const box = other.closest('.studio-fsm-graph');
+    const at = centre(other.querySelector('rect'));
+    pointer('pointerdown', other, at);
+    pointer('pointerup', other, at);
+    box.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: at.x, clientY: at.y }));
+    const id = other.dataset.state;
+    await until(() => doc.querySelector(`#pane .studio-fsm-svg [data-state="${id}"]`)?.classList.contains('live'), 3000, `state ${id} selected`);
+  });
+
   const node = (id) => doc.querySelector(`#pane .studio-fsm-svg [data-state="${id}"]`);
 
   await check('state machine: drag a state to move it; drag its handle onto a state to add a transition', async () => {
     await openTab('State machine');
     await until(() => node('go'), 6000, 'the graph');
     const x0 = Number(node('go').dataset.x);
+    // The graph is zoomed to fit the editor: 30 px on screen is 30 / scale in the drawing.
+    const r = node('go').querySelector('rect');
+    const scale = r.getBoundingClientRect().width / Number(r.getAttribute('width'));
     const p = centre(node('go').querySelector('rect'));
     pointer('pointerdown', node('go'), p);
     pointer('pointermove', node('go'), { x: p.x + 30, y: p.y });
     pointer('pointerup', node('go'), { x: p.x + 30, y: p.y });
-    await until(() => Math.abs(Number(node('go')?.dataset.x) - (x0 + 30)) < 3, 3000, 'go moved by 30');
+    await until(() => Math.abs(Number(node('go')?.dataset.x) - (x0 + 30 / scale)) < 3, 3000, 'go moved by 30 px');
 
     const count = $$('#pane .studio-fsm-svg [data-transition]').length;
     const from = node('walk');
@@ -165,14 +190,35 @@ async function run() {
     await until(() => visibleSide().includes('Transition'), 3000, 'the Transition panel');
   });
 
+  await check('the graph pans (drag the background) and zooms (its buttons); the memory floats over it', async () => {
+    const world = doc.querySelector('#pane .studio-fsm-world');
+    const pct = doc.querySelector('#pane .studio-zoom-pct');
+    const before = pct.textContent;
+    button('+', doc.querySelector('#pane .studio-fsm-zoom')).click();
+    await until(() => pct.textContent !== before, 2000, 'the zoom to change');
+    const t0 = world.style.transform;
+    const box = doc.querySelector('#pane .studio-fsm-graph');
+    const b = box.getBoundingClientRect();
+    // Somewhere empty: a corner of the graph's box, away from the floating panels.
+    const p = { x: b.right - 60, y: b.top + 80 };
+    pointer('pointerdown', box, p);
+    pointer('pointermove', box, { x: p.x - 40, y: p.y + 20 });
+    pointer('pointerup', box, { x: p.x - 40, y: p.y + 20 });
+    expect(world.style.transform !== t0, 'the graph did not pan');
+    pct.click(); // fit again
+    const mem = doc.querySelector('#pane .studio-mem');
+    expect(getComputedStyle(mem).position === 'absolute' && mem.getBoundingClientRect().width < b.width * 0.6, `the memory panel is not a small overlay: ${getComputedStyle(mem).position}, ${mem.getBoundingClientRect().width} of ${b.width} px`);
+  });
+
   await check('a transition’s condition is built from drop-downs and shows on its arrow', async () => {
     const panel = () => $$('#side > section').find((b) => b.title === 'Transition');
     button('+ Condition', panel()).click();
     const op = await until(() => panel().querySelector('.studio-cond-op'), 3000, 'the condition');
-    await until(() => $$('#pane .fsm-tr.sel .fsm-edge-label').some((t) => /\[0 = 0\]/.test(t.textContent)), 3000, 'the condition on the arrow');
+    // A fresh condition compares the first memory (the traffic light's crossings) with 0.
+    await until(() => /\[crossings > 0\]/.test(doc.querySelector('#pane .fsm-tr.sel title')?.textContent), 3000, 'the condition on the arrow');
     op.value = 'not';
     op.dispatchEvent(new Event('change', { bubbles: true }));
-    await until(() => $$('#pane .fsm-tr.sel .fsm-edge-label').some((t) => /\[¬0\]/.test(t.textContent)), 3000, '¬ on the arrow');
+    await until(() => /\[¬crossings\]/.test(doc.querySelector('#pane .fsm-tr.sel title')?.textContent), 3000, '¬ on the arrow');
     const kind = panel().querySelector('.studio-cond-kind');
     kind.value = 'sub';
     kind.dispatchEvent(new Event('change', { bubbles: true }));
@@ -180,7 +226,7 @@ async function run() {
   });
 
   await check('memory: what the selected state does to a memory, with a faint line to it', async () => {
-    button('+ Memory', doc.getElementById('pane')).click();
+    doc.querySelector('#pane .studio-mem-hdr button[title="A new memory"]').click();
     const row = () => doc.querySelector('#pane .studio-mem-row[data-var]');
     await until(row, 3000, 'a memory row');
     node('slow').dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -312,22 +358,62 @@ async function run() {
     await until(() => Number(drawn('#walk')?.getAttribute('opacity')) > 0.5, 3000, 'the WALK sign to light up');
   });
 
-  await check('Generate from… makes the schematic, schem’s editor shows it, and Hold the earlier one again undoes it', async () => {
+  await check('Generate from… makes the schematic (the generated Drawing has no tab); its menu holds the earlier one again', async () => {
     await openTab('Drawing');
     await blockMenu('Generate from');
-    await until(() => tabs().some((t) => /Schematic/.test(t)), 6000, 'the schematic tab');
+    await until(() => tabs().some((t) => /Schematic/.test(t)) && !tabs().includes('Drawing'), 6000, 'the Schematic tab, and no Drawing tab');
     await openTab('Schematic');
     await until(() => doc.querySelector('#pane svg'), 8000, 'the schematic canvas');
     expect(visibleSide().length >= 4, `sidebar: ${visibleSide().join(',')}`);
-    await openTab('Drawing');
-    await blockMenu('Hold the earlier one again');
-    await until(() => !tabs().some((t) => /Schematic/.test(t)), 6000, 'the schematic tab to go');
+    await blockMenu('Drawing: hold the earlier one again');
+    await until(() => !tabs().some((t) => /Schematic/.test(t)) && tabs().includes('Drawing'), 6000, 'the Drawing tab back, the Schematic tab gone');
     expect(text('#status').startsWith('OK'), `status: ${text('#status')}`);
   });
 
-  await check('a note made in schem’s editor is kept in the schematic (for an agent’s get_notes)', async () => {
+  await check('a generated drawing can be kept as plain SVG (its tab comes back)', async () => {
     await openTab('Drawing');
     await blockMenu('Generate from');
+    await until(() => !tabs().includes('Drawing'), 6000, 'no Drawing tab');
+    await openTab('Schematic');
+    await blockMenu('Drawing: keep as plain SVG');
+    await until(() => tabs().includes('Drawing'), 6000, 'the Drawing tab back');
+    await openTab('Drawing');
+    await until(() => /Held here/.test(doc.querySelector('#pane .ps-block-menu')?.options[0]?.text || ''), 6000, 'the drawing held');
+    await blockMenu('Generate from');
+    await until(() => !tabs().includes('Drawing'), 6000, 'no Drawing tab again');
+  });
+
+  await check('a drawing kept as SVG still belongs to its schematic; switching to another generator asks first', async () => {
+    await openTab('Schematic');
+    await blockMenu('Drawing: keep as plain SVG');
+    await until(() => tabs().includes('Drawing') && tabs().some((t) => /Schematic/.test(t)), 6000, 'the Drawing tab, the Schematic kept');
+    await openTab('Drawing');
+    const m = await until(() => doc.querySelector('#pane .ps-block-menu'), 4000, 'the block menu');
+    const opts = [...m.options].map((o) => o.text);
+    expect(opts.includes('Generate from Schematic again') && opts.includes('Switch to Network…') && !opts.includes('Generate from Network'), `menu: ${opts.join(' | ')}`);
+    let asked = '';
+    frame.contentWindow.confirm = (q) => ((asked = q), false);
+    await blockMenu('Switch to Network…');
+    expect(/comes from the Schematic/.test(asked) && tabs().includes('Drawing'), `asked “${asked}”; tabs ${tabs().join(' | ')}`);
+    frame.contentWindow.confirm = () => true;
+    // Back to the schematic (the note check below uses it).
+    await blockMenu('Generate from Schematic again');
+    await until(() => !tabs().includes('Drawing'), 6000, 'no Drawing tab again');
+  });
+
+  await check('a new instance can start from a generator: a state machine whose drawing a network makes', async () => {
+    await newInstance('fsm', 'smoke-from-network', { from: '/network' });
+    await until(() => tabs().includes('Network') && !tabs().includes('Drawing'), 6000, 'the Network tab, no Drawing tab');
+    await until(() => doc.querySelector('#pane .dpc-net-neuron svg'), 6000, () => `the network editor (tabs ${$$('#tabs button').map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' | ')})`);
+    // The one problem: the machine has no states yet (the network is fine).
+    await until(() => /no states yet/.test(doc.querySelector('.ps-problems')?.textContent || ''), 8000, 'the problem: no states yet');
+    const problems = doc.querySelector('.ps-problems').textContent;
+    expect(text('#status').startsWith('1 problem') && !/network/i.test(problems), `status ${text('#status')}: ${problems}`);
+    $$('#instances button').find((b) => b.firstChild.textContent === 'smoke-light').click();
+    await until(() => doc.querySelector('#instances button.on')?.firstChild?.textContent === 'smoke-light', 6000, 'smoke-light open');
+  });
+
+  await check('a note made in schem’s editor is kept in the schematic (for an agent’s get_notes)', async () => {
     await until(() => tabs().some((t) => /Schematic/.test(t)), 6000, 'the schematic tab');
     await openTab('Schematic');
     await until(() => doc.querySelector('#pane svg'), 8000, 'the schematic canvas');
@@ -344,16 +430,20 @@ async function run() {
   });
 
   await check('dpc’s network editor (a package editor) shows the network and its neuron, drawn by the package', async () => {
-    await newInstance('dpc-svg', 'smoke-network');
+    // A trace player playing a network's simulation (an example the dpc component brings).
+    await newInstance('trace-player', 'smoke-network', { example: 'dpc-sequence1' });
     await openTab('Network');
     const sections = await until(() => $$('#pane summary').map((s) => s.textContent), 6000, 'the network editor');
     expect(sections.some((s) => s.startsWith('Inputs')) && sections.some((s) => s.startsWith('Synapses')), `sections: ${sections.join(',')}`);
     await until(() => doc.querySelector('#pane .dpc-net-neuron svg #n0-body'), 6000, 'the neuron in the editor');
-    // The figure's drawing is the same, made from the network (dpc/neuron@1).
+    // The figure shows the blog's drawing of that neuron (held; the network could make one).
     await openTab('Preview');
     // (Views draw in shadow roots.)
-    const inFigure = () => $$('#pane .gizmo *').some((e) => e.shadowRoot?.querySelector('#n0-body'));
+    const inFigure = () => $$('#pane .gizmo *').some((e) => e.shadowRoot?.querySelector('#soma-body'));
     await until(inFigure, 8000, 'the neuron in the figure');
+    // The trace is simulated again in the page: readers reverse the inputs' order.
+    (await until(() => button('Reverse order', doc.getElementById('pane')), 6000, 'Reverse order')).click();
+    await until(() => button('Original order', doc.getElementById('pane')), 4000, 'Original order');
   });
 
   await check('files: a recording is added in its field and deleted again; form labels are words', async () => {
@@ -380,6 +470,33 @@ async function run() {
     await until(() => /missing/.test(doc.querySelector('.ps-problems')?.textContent || ''), 6000, 'the recording to be gone');
   });
 
+  await check('one list: every instance, each with its gizmo', async () => {
+    const chips = $$('#instances button').filter((b) => b.querySelector('.ps-chip-type'));
+    const of = (slug) => chips.find((b) => b.firstChild.textContent === slug)?.querySelector('.ps-chip-type').textContent;
+    expect(of('smoke-light') === 'State machine' && of('smoke-trace') === 'Trace player' && of('smoke-network'),
+      `chips: ${chips.map((b) => b.textContent).join(', ')}`);
+    const card = await gizmoCard('fsm');
+    expect(card.querySelector('.ps-gizmo-desc')?.textContent && button('New instance…', card), 'the gizmo menu card');
+    doc.getElementById('packagesDialog').close();
+  });
+
+  await check('change type: a state machine becomes direct input, keeping its drawing', async () => {
+    $$('#instances button').find((b) => b.firstChild.textContent === 'smoke-light').click();
+    await until(() => doc.querySelector('#instances button.on')?.firstChild?.textContent === 'smoke-light', 6000, 'smoke-light open');
+    doc.querySelector('#instances button.on .ps-chip-type').click();
+    const d = await until(() => doc.getElementById('typeDialog').open && doc.getElementById('typeDialog'), 4000, 'the change-type dialog');
+    const sel = d.querySelector('#typeSelect');
+    sel.value = 'keyframe-inspector';
+    sel.dispatchEvent(new Event('change'));
+    const keeps = d.querySelector('#typeKeeps').textContent;
+    const drops = d.querySelector('#typeDrops').textContent;
+    expect(/Drawing/.test(keeps) && /State machine/.test(drops), `keeps “${keeps}”, drops “${drops}”`);
+    d.querySelector('#typeOk').click();
+    await until(() => doc.querySelector('#instances button.on .ps-chip-type')?.textContent === 'Direct input', 6000, 'the chip to say Direct input');
+    // (Its drawing is generated from the schematic here, which direct input does the same way.)
+    await until(() => tabs().some((t) => /^(Drawing|Schematic)/.test(t)) && !tabs().some((t) => t.startsWith('State machine')), 6000, 'the drawing’s tab and no State machine tab');
+  });
+
   // Served on a folder (`gizmo studio <folder>`): Studio works on its instances, live.
   const served = await fetch('../api/workspace').then((r) => (r.ok ? r.json() : null), () => null);
   if (served?.instances.length) {
@@ -387,6 +504,7 @@ async function run() {
     frame.src = `../studio.html?store=${STORE}&workspace=1&instance=${first.slug}`;
     await new Promise((r) => frame.addEventListener('load', r, { once: true }));
     doc = frame.contentDocument;
+    frame.contentWindow.confirm = () => true;
     await check('on a folder: Studio shows its instance, and a change made elsewhere comes in', async () => {
       await until(() => doc.querySelector('#instances button.on')?.firstChild?.textContent === first.slug, 8000, `instance ${first.slug}`);
       const caption = `Changed elsewhere ${Date.now()}`;
@@ -400,6 +518,13 @@ async function run() {
       await wait(1500);
       const now = await (await fetch('../api/workspace')).json();
       expect(now.instances.some((x) => x.slug === 'from-the-page'), `instances: ${now.instances.map((x) => x.slug).join(', ')}`);
+    });
+    await check('on a folder: removing an instance moves its folder to the Trash', async () => {
+      await until(() => doc.querySelector('#instances button.on')?.firstChild?.textContent === 'from-the-page', 4000, 'from-the-page open');
+      doc.querySelector('#instances button.on .ps-chip-x').click();
+      await until(() => /Removed from-the-page/.test(text('#status')), 6000, 'the removal');
+      const now = await (await fetch('../api/workspace')).json();
+      expect(!now.instances.some((x) => x.slug === 'from-the-page'), `instances: ${now.instances.map((x) => x.slug).join(', ')}`);
     });
   }
 

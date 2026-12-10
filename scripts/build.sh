@@ -54,7 +54,7 @@ build() {
 build "$ROOT/web/engines/studio/pkg" gizmo_studio
 # Per gizmo, what Studio exports with its published figures.
 rm -rf "$ROOT/web/engines/studio/runtime"
-for id in keyframe-inspector fsm trace-player dpc-svg; do
+for id in keyframe-inspector fsm trace-player; do
   build "$ROOT/web/engines/studio/runtime/$id" gizmo_runtime --no-default-features --features "$id"
 done
 

@@ -6,7 +6,9 @@ Johannes' [Gizmo Studio](https://leugering.science/gizmo-studio/): Studio, the p
 - gizmos' player packages (`keyframe-inspector`, `fsm`, `trace-player`), each drawing also
   drawable from a schematic;
 - schem's schematic editor, from [cmos-gizmos](https://github.com/jleugeri/schem-gizmo);
-- `dpc-svg` and its network editor, from [dpc-gizmos](https://github.com/jleugeri/dpc-gizmos).
+- dpc's network (any gizmo's drawing, and the trace player's trace, simulated live in the page;
+  the blog's dpc figures are the trace player's examples) and its network editor, from
+  [dpc-gizmos](https://github.com/jleugeri/dpc-gizmos).
 
 The same packages run in the hosted Studio's WASM module and natively, in this Studio's `gizmo`.
 Anyone can assemble a Studio of their own the same way: a crate like this one that names its
@@ -28,7 +30,7 @@ Pushing any of them changes nothing here; the hosted Studio moves when the lock 
 
 ```bash
 cargo update                      # (without local checkouts: see below)
-git commit -am "Studio with gizmos 0.7.0" && git push
+git commit -am "Studio with gizmos 0.9.0" && git push
 ```
 
 CI builds, runs the smoke test and deploys only if it passes.

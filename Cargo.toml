@@ -8,7 +8,7 @@
 # Adding a package: a dependency below and a line in `packages()` (src/lib.rs).
 [package]
 name = "gizmo-studio"
-version = "0.7.0"
+version = "0.9.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -23,14 +23,13 @@ path = "src/main.rs"
 [features]
 # Studio's own module: every gizmo, with the packages' editors (their web files, and the Rust they
 # run, e.g. schem's layout session), drawings made from schematics, validation and generation.
-default = ["editors", "keyframe-inspector", "fsm", "trace-player", "dpc-svg"]
+default = ["editors", "keyframe-inspector", "fsm", "trace-player"]
 editors = ["schem-gizmo/editor", "gizmo-dpc/editor"]
 # The gizmos. Without `editors`, one of them makes the module Studio exports with that gizmo's
 # figures: only what a page runs (`--no-default-features --features fsm`, scripts/build.sh).
 keyframe-inspector = []
 fsm = []
 trace-player = []
-dpc-svg = []
 
 # Everything by git, gizmos included: the other repositories depend on gizmos by the same URL, so
 # there is one gizmos and one package contract. Working on them side by side: patch them to local
