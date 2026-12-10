@@ -5,7 +5,8 @@
 #   - this repository's own files (site/: smoke test, …)    → web/
 #     (scripts/copy-web.py, from what the crates declare in their Cargo.toml)
 #   - its WASM module                                        → web/engines/studio/pkg/
-#   - the same packages without editors, for exports        → web/engines/studio/runtime/
+#   - per gizmo, the module exported with its figures       → web/engines/studio/runtime/<id>/
+#     (that gizmo alone, only what a page runs)
 #   - with --install: this Studio's `gizmo` (same packages)  → ~/.cargo/bin/gizmo
 set -euo pipefail
 
@@ -51,8 +52,11 @@ build() {
 }
 # Studio's own module, with the packages' editors.
 build "$ROOT/web/engines/studio/pkg" gizmo_studio
-# The same packages without the editors: what Studio exports with published figures.
-build "$ROOT/web/engines/studio/runtime" gizmo_packages --no-default-features
+# Per gizmo, what Studio exports with its published figures.
+rm -rf "$ROOT/web/engines/studio/runtime"
+for id in keyframe-inspector fsm trace-player dpc-svg; do
+  build "$ROOT/web/engines/studio/runtime/$id" gizmo_runtime --no-default-features --features "$id"
+done
 
 if [ "${1:-}" = "--install" ]; then
   echo "==> Installing gizmo"

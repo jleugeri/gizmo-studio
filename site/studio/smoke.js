@@ -34,7 +34,12 @@ async function until(cond, ms = 6000, what = 'condition') {
       v = cond();
     } catch {}
     if (v) return v;
-    if (performance.now() > end) throw new Error(`timed out waiting for ${what}`);
+    if (performance.now() > end) {
+      // What the page says, to tell why (the status line, the pane's own message).
+      const said = [doc.getElementById('status')?.textContent, doc.querySelector('#pane .gizmo-fallback-note, #pane .ps-note')?.textContent]
+        .filter(Boolean).join(' / ').trim().slice(0, 300);
+      throw new Error(`timed out waiting for ${what}${said ? ` (page: ${said})` : ''}`);
+    }
     await wait(100);
   }
 }
@@ -122,6 +127,15 @@ async function run() {
     expect(ids.includes('red-on') && ids.includes('walk'), `drawing ids: ${ids.join(',')}`);
   });
 
+  await check('the state graph is drawn by the package, and a click on a state selects it', async () => {
+    await openTab('State machine');
+    const nodes = await until(() => { const n = $$('#pane .studio-fsm-svg [data-state]'); return n.length >= 2 && n; }, 6000, 'the graph');
+    const other = nodes.find((n) => !n.classList.contains('live'));
+    other.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const id = other.dataset.state;
+    await until(() => doc.querySelector(`#pane .studio-fsm-svg [data-state="${id}"]`)?.classList.contains('live'), 3000, `state ${id} selected`);
+  });
+
   await check('the sidebar follows the open tab', async () => {
     await openTab('Drawing');
     const drawing = visibleSide().join(',');
@@ -145,13 +159,13 @@ async function run() {
   await check('keys: a key’s slider shows it on the drawing; its 👁 hides it again', async () => {
     await openTab('Drawing');
     const key = await until(() => doc.querySelector('[data-key="walk"]'), 4000, 'the walk key');
-    const lit = () => doc.querySelector('#pane .ks-svg svg [id="walk"]')?.getAttribute('opacity');
+    const lit = () => Number(doc.querySelector('#pane .ks-svg svg [id="walk"]')?.getAttribute('opacity'));
     const slider = key.querySelector('.ks-slider input');
     slider.value = slider.max;
     slider.dispatchEvent(new Event('input'));
-    await until(() => lit() === '1', 3000, 'WALK lit by the slider');
+    await until(() => lit() === 1, 3000, 'WALK lit by the slider');
     doc.querySelector('[data-key="walk"] .ks-eye').click();
-    await until(() => lit() !== '1', 3000, 'WALK off again');
+    await until(() => lit() !== 1, 3000, 'WALK off again');
     expect(!doc.querySelector('[data-key="walk"] textarea'), 'a stop still shows JSON');
   });
 
@@ -265,11 +279,35 @@ async function run() {
     expect(text('#status').startsWith('OK'), `status: ${text('#status')}`);
   });
 
-  await check('dpc’s network editor (a package editor) shows the network', async () => {
+  await check('a note made in schem’s editor is kept in the schematic (for an agent’s get_notes)', async () => {
+    await openTab('Drawing');
+    await blockMenu('Generate from');
+    await until(() => tabs().some((t) => /Schematic/.test(t)), 6000, 'the schematic tab');
+    await openTab('Schematic');
+    await until(() => doc.querySelector('#pane svg'), 8000, 'the schematic canvas');
+    // A note (N) is kept in the schematic, where an agent reads it (schem-gizmo's get_notes).
+    doc.getElementById('btnNote').click();
+    const svgHost = doc.getElementById('svgHost');
+    const r = svgHost.getBoundingClientRect();
+    const at = { bubbles: true, button: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    svgHost.dispatchEvent(new PointerEvent('pointerdown', at));
+    await until(() => !doc.getElementById('noteModal').classList.contains('hidden'), 4000, 'the note box');
+    doc.getElementById('noteText').value = 'smoke note';
+    doc.getElementById('btnNoteSave').click();
+    await until(() => [...doc.querySelectorAll('.note-row')].some((n) => n.textContent.includes('smoke note')), 6000, 'the note in the schematic');
+  });
+
+  await check('dpc’s network editor (a package editor) shows the network and its neuron, drawn by the package', async () => {
     await newInstance('dpc-svg', 'smoke-network');
     await openTab('Network');
     const sections = await until(() => $$('#pane summary').map((s) => s.textContent), 6000, 'the network editor');
     expect(sections.some((s) => s.startsWith('Inputs')) && sections.some((s) => s.startsWith('Synapses')), `sections: ${sections.join(',')}`);
+    await until(() => doc.querySelector('#pane .dpc-net-neuron svg #n0-body'), 6000, 'the neuron in the editor');
+    // The figure's drawing is the same, made from the network (dpc/neuron@1).
+    await openTab('Preview');
+    // (Views draw in shadow roots.)
+    const inFigure = () => $$('#pane .gizmo *').some((e) => e.shadowRoot?.querySelector('#n0-body'));
+    await until(inFigure, 8000, 'the neuron in the figure');
   });
 
   await check('files: a recording is added in its field and deleted again; form labels are words', async () => {
@@ -295,6 +333,29 @@ async function run() {
     (await until(() => button('Delete file', doc.getElementById('side')), 4000, 'Delete file')).click();
     await until(() => /missing/.test(doc.querySelector('.ps-problems')?.textContent || ''), 6000, 'the recording to be gone');
   });
+
+  // Served on a folder (`gizmo studio <folder>`): Studio works on its instances, live.
+  const served = await fetch('../api/workspace').then((r) => (r.ok ? r.json() : null), () => null);
+  if (served?.instances.length) {
+    const first = served.instances[0];
+    frame.src = `../studio.html?store=${STORE}&workspace=1&instance=${first.slug}`;
+    await new Promise((r) => frame.addEventListener('load', r, { once: true }));
+    doc = frame.contentDocument;
+    await check('on a folder: Studio shows its instance, and a change made elsewhere comes in', async () => {
+      await until(() => doc.querySelector('#instances button.on')?.firstChild?.textContent === first.slug, 8000, `instance ${first.slug}`);
+      const caption = `Changed elsewhere ${Date.now()}`;
+      const put = await fetch(`../api/workspace/instance?slug=${first.slug}`, { method: 'PUT', body: JSON.stringify({ doc: { ...first.doc, caption }, assets: first.assets }) });
+      expect(put.ok, `PUT: ${put.status}`);
+      await until(() => doc.querySelector('#pane')?.textContent.includes(caption), 8000, 'the caption to change in the preview');
+    });
+    await check('on a folder: a new instance made in Studio is saved to the folder', async () => {
+      const id = first.doc.gizmo.split('@')[0];
+      await newInstance(id, 'from-the-page');
+      await wait(1500);
+      const now = await (await fetch('../api/workspace')).json();
+      expect(now.instances.some((x) => x.slug === 'from-the-page'), `instances: ${now.instances.map((x) => x.slug).join(', ')}`);
+    });
+  }
 
   // Clean up: the throwaway session's database.
   frame.src = 'about:blank';
