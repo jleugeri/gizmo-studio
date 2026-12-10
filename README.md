@@ -1,11 +1,11 @@
 # Gizmo Studio
 
-Johannes' [Gizmo Studio](https://jleugeri.github.io/gizmo-studio/): Studio, the page from
+Johannes' [Gizmo Studio](https://leugering.science/gizmo-studio/): Studio, the page from
 [gizmos](https://github.com/jleugeri/gizmos), with the gizmo packages it has built in:
 
 - gizmos' player packages (`keyframe-inspector`, `fsm`, `trace-player`), each drawing also
   drawable from a schematic;
-- `circuit-fsm` and schem's schematic editor, from [cmos-gizmos](https://github.com/jleugeri/schem-gizmo);
+- schem's schematic editor, from [cmos-gizmos](https://github.com/jleugeri/schem-gizmo);
 - `dpc-svg` and its network editor, from [dpc-gizmos](https://github.com/jleugeri/dpc-gizmos).
 
 The same packages run in the hosted Studio's WASM module and natively, in this Studio's `gizmo`.

@@ -16,7 +16,6 @@ pub fn packages() -> Packages {
         ps.add(drawn_by_schem(p));
     }
     ps.add(drawn_by_schem(gizmo_dpc::package::svg_package()));
-    ps.add(schem_gizmo::circuit_fsm());
     ps
 }
 
@@ -32,13 +31,7 @@ mod tests {
         let ids: Vec<String> = ps.manifests().into_iter().map(|m| m.id).collect();
         assert_eq!(
             ids,
-            [
-                "keyframe-inspector",
-                "fsm",
-                "trace-player",
-                "dpc-svg",
-                "circuit-fsm"
-            ]
+            ["keyframe-inspector", "fsm", "trace-player", "dpc-svg"]
         );
         // Every drawing can come from a schematic.
         for m in ps.manifests() {

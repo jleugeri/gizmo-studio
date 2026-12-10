@@ -68,12 +68,14 @@ async function gizmoCard(id) {
 }
 
 /** A new instance `slug` of gizmo `id`, from the gizmo menu (which also shows its description). */
-async function newInstance(id, slug) {
+/** A new instance of gizmo `id`, from its example unless `empty`. */
+async function newInstance(id, slug, { empty = false } = {}) {
   const card = await gizmoCard(id);
   expect(card.querySelector('.ps-gizmo-desc')?.textContent, `gizmo ${id} has no description`);
   button('New instance…', card).click();
   const d = await until(() => doc.getElementById('newDialog').open && doc.getElementById('newDialog'), 6000, 'the new-instance dialog');
-  d.querySelector('input').value = slug;
+  d.querySelector('#newSlug').value = slug;
+  d.querySelector(empty ? '#newEmpty' : '#newExample').checked = true;
   [...d.querySelectorAll('button')].pop().click();
   await until(() => doc.querySelector('#instances button.on')?.firstChild?.textContent === slug, 8000, `instance ${slug}`);
   await wait(800);
@@ -100,8 +102,16 @@ async function run() {
   doc = frame.contentDocument;
   frame.contentWindow.confirm = () => true;
 
-  await check('Studio starts', async () => {
-    await until(() => tabs().length && /OK|problem|warning/.test(text('#status')), 15000, 'Studio to start');
+  await check('Studio starts empty: no instances, and the pane offers a new one', async () => {
+    await until(() => button('New instance…', doc.getElementById('pane')), 15000, 'Studio to start');
+    const chips = $$('#instances button').filter((b) => !/New instance/.test(b.textContent));
+    expect(!chips.length, `instances: ${chips.map((b) => b.textContent).join(',')}`);
+  });
+
+  await check('an empty state machine opens with its missing drawing reported', async () => {
+    await newInstance('fsm', 'smoke-empty', { empty: true });
+    expect(tabs().some((t) => t.startsWith('State machine')), `tabs are ${tabs().join(' | ')}`);
+    await until(() => /problem/.test(text('#status')), 6000, 'the missing drawing to be reported');
   });
 
   await check('state machine: a new instance is the traffic light, with Drawing | State machine | Preview', async () => {
@@ -242,21 +252,17 @@ async function run() {
     await until(() => Number(drawn('#walk')?.getAttribute('opacity')) > 0.5, 3000, 'the WALK sign to light up');
   });
 
-  await check('Generate from… makes the schematic, and Hold the earlier one again undoes it', async () => {
+  await check('Generate from… makes the schematic, schem’s editor shows it, and Hold the earlier one again undoes it', async () => {
     await openTab('Drawing');
     await blockMenu('Generate from');
     await until(() => tabs().some((t) => /Schematic/.test(t)), 6000, 'the schematic tab');
+    await openTab('Schematic');
+    await until(() => doc.querySelector('#pane svg'), 8000, 'the schematic canvas');
+    expect(visibleSide().length >= 4, `sidebar: ${visibleSide().join(',')}`);
     await openTab('Drawing');
     await blockMenu('Hold the earlier one again');
     await until(() => !tabs().some((t) => /Schematic/.test(t)), 6000, 'the schematic tab to go');
     expect(text('#status').startsWith('OK'), `status: ${text('#status')}`);
-  });
-
-  await check('schem’s editor (a package editor) draws the circuit', async () => {
-    await newInstance('circuit-fsm', 'smoke-circuit');
-    await openTab('Schematic');
-    await until(() => doc.querySelectorAll('#pane svg *').length > 100, 8000, 'the schematic canvas');
-    expect(visibleSide().length >= 4, `sidebar: ${visibleSide().join(',')}`);
   });
 
   await check('dpc’s network editor (a package editor) shows the network', async () => {

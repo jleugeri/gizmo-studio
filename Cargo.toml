@@ -33,7 +33,7 @@ editors = ["schem-gizmo/editor", "gizmo-dpc/editor"]
 [dependencies]
 gizmo-package = { git = "https://github.com/jleugeri/gizmos" }
 gizmo-player = { git = "https://github.com/jleugeri/gizmos", features = ["package"] }
-schem-gizmo = { git = "https://github.com/jleugeri/schem-gizmo", features = ["packages"] }
+schem-gizmo = { git = "https://github.com/jleugeri/schem-gizmo" }
 gizmo-dpc = { git = "https://github.com/jleugeri/dpc-gizmos", default-features = false, features = ["package"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
