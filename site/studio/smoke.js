@@ -446,9 +446,13 @@ async function run() {
     await until(() => button('Original order', doc.getElementById('pane')), 4000, 'Original order');
   });
 
-  await check('files: a recording is added in its field and deleted again; form labels are words', async () => {
+  await check('files: a recording is added in its field and deleted again; Reading simulator output shows only then; form labels are words', async () => {
     await newInstance('trace-player', 'smoke-trace');
     await openTab('Trace');
+    // "Reading simulator output" only shows while the trace is read from a file.
+    const reading = () => visibleSide().some((n) => /Reading simulator output/.test(n));
+    await wait(500);
+    expect(!reading(), `a held trace, yet the sidebar shows Reading simulator output`);
     await blockMenu('Generate from');
     const input = await until(() => doc.querySelector('#side input[type=file]'), 6000, 'the file field');
     const importBox = $$('#side > section').find((b) => /Import/.test(b.querySelector('header')?.textContent || ''));
@@ -466,6 +470,7 @@ async function run() {
     input.files = dt.files;
     input.dispatchEvent(new Event('change'));
     await until(() => text('#status').startsWith('OK'), 6000, 'the recording to import');
+    await until(reading, 4000, '"Reading simulator output" with a recording');
     (await until(() => button('Delete file', doc.getElementById('side')), 4000, 'Delete file')).click();
     await until(() => /missing/.test(doc.querySelector('.ps-problems')?.textContent || ''), 6000, 'the recording to be gone');
   });

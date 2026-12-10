@@ -18,7 +18,8 @@ packages (`src/lib.rs`) and this repository's scripts.
 |------|--|
 | `Cargo.toml`, `src/` | The crate: the packages (`packages()`), exported for Studio's module; `gizmo` with them (`src/main.rs`). Everything by git, gizmos included. |
 | `scripts/build.sh` | Builds the site into `web/`: Studio's page and the editors (`copy-web.py`), the module with the editors, and the one Studio exports with figures (without them). `--install` also installs this `gizmo`. Needs `wasm-pack`, `python3`; `wasm-opt` if present. |
-| `scripts/copy-web.py` | Copies what the crates declare in their Cargo.toml: Studio's page (gizmo-package's `[package.metadata.gizmo.studio]`), each package's editors (`[package.metadata.gizmo.editors.<id>]`), then `site/`. |
+| `scripts/run.sh` | Runs Studio locally: builds (`build.sh`, this `gizmo`), serves, opens the browser; Ctrl+C stops it. `[<folder>] [--port <n>] [--no-build]`. |
+| `scripts/copy-web.py` | Copies what the crates declare in their Cargo.toml: Studio's page (gizmo-package's `[package.metadata.gizmo.studio]`), each package's editors (`[package.metadata.gizmo.editors.<id>]`), then `site/`. It empties `web/` first, so only `build.sh` runs it. |
 | `site/` | This Studio's own files: the front page, the smoke test (`studio/smoke.html`). |
 | `scripts/smoke.mjs` | Runs the smoke test in headless Chrome (no dependencies). |
 | `.github/workflows/pages.yml` | Builds, runs the smoke test, deploys to Pages. |
@@ -60,13 +61,24 @@ gizmo-dpc = { path = "../dpc-gizmos/crates/gizmo-dpc" }
 
 `scripts/build.sh` then builds from them, whatever their versions (it moves the lock to them for
 the build and puts the committed one back afterwards). Studio's page and the editors come from the
-same checkouts, so JS edits there need a rebuild (or just `python3 scripts/copy-web.py . web`).
+same checkouts, so JS edits there need a rebuild. For a quick JS or CSS edit, copy just the changed
+files from `../gizmos/web/studio/` into `web/studio/` (not `copy-web.py`: it empties `web/`,
+built modules included).
 
 ```bash
-./scripts/build.sh                                     # the site into web/
-cargo run --bin gizmo -- studio --port 4175           # serve it: http://127.0.0.1:4175/studio.html
-node --experimental-websocket scripts/smoke.mjs       # the smoke test, headless (another terminal)
+./scripts/run.sh                       # build, serve, open http://127.0.0.1:4175/studio.html; Ctrl+C stops it
+./scripts/run.sh ../dpc-gizmos         # Studio on a project folder: its instances, saved there
+./scripts/run.sh --no-build            # serve what was built last
 ```
+
+The smoke test, headless, against a running Studio (another terminal):
+
+```bash
+node --experimental-websocket scripts/smoke.mjs http://127.0.0.1:4175
+```
+
+`run.sh` builds `gizmo` itself and puts the committed lock back. A plain `cargo run --bin gizmo`
+leaves `Cargo.lock` locked to the local checkouts: `git restore Cargo.lock` before a commit.
 
 To update `Cargo.lock` to what is pushed, move `.cargo/config.toml` aside first: with it, Cargo
 locks the local checkouts.
