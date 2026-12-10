@@ -59,7 +59,7 @@ dependencies = [
 [[package]]
 name = "gizmo-author"
 version = "0.7.0"
-source = "git+https://github.com/jleugeri/gizmos#cd303257d7af95f41ce317317469587e2ac6e9d1"
+source = "git+https://github.com/jleugeri/gizmos#c546f349b7fe20f03e8752ea7017647ddac15987"
 dependencies = [
  "gizmo-timeline",
 ]
@@ -67,7 +67,7 @@ dependencies = [
 [[package]]
 name = "gizmo-cli"
 version = "0.7.0"
-source = "git+https://github.com/jleugeri/gizmos#cd303257d7af95f41ce317317469587e2ac6e9d1"
+source = "git+https://github.com/jleugeri/gizmos#c546f349b7fe20f03e8752ea7017647ddac15987"
 dependencies = [
  "gizmo-components",
  "gizmo-package",
@@ -78,7 +78,7 @@ dependencies = [
 [[package]]
 name = "gizmo-components"
 version = "0.7.0"
-source = "git+https://github.com/jleugeri/gizmos#cd303257d7af95f41ce317317469587e2ac6e9d1"
+source = "git+https://github.com/jleugeri/gizmos#c546f349b7fe20f03e8752ea7017647ddac15987"
 dependencies = [
  "gizmo-author",
  "gizmo-keyframes",
@@ -91,7 +91,7 @@ dependencies = [
 [[package]]
 name = "gizmo-core"
 version = "0.7.0"
-source = "git+https://github.com/jleugeri/gizmos#cd303257d7af95f41ce317317469587e2ac6e9d1"
+source = "git+https://github.com/jleugeri/gizmos#c546f349b7fe20f03e8752ea7017647ddac15987"
 dependencies = [
  "js-sys",
  "serde",
@@ -104,7 +104,7 @@ dependencies = [
 [[package]]
 name = "gizmo-dpc"
 version = "0.7.0"
-source = "git+https://github.com/jleugeri/dpc-gizmos#183721c2ce2555f6212a5d3b3491ef5902d407a1"
+source = "git+https://github.com/jleugeri/dpc-gizmos#fff32335f3e4eecda8f433767d47173642b2688b"
 dependencies = [
  "gizmo-components",
  "gizmo-core",
@@ -118,7 +118,7 @@ dependencies = [
 [[package]]
 name = "gizmo-keyframes"
 version = "0.7.0"
-source = "git+https://github.com/jleugeri/gizmos#cd303257d7af95f41ce317317469587e2ac6e9d1"
+source = "git+https://github.com/jleugeri/gizmos#c546f349b7fe20f03e8752ea7017647ddac15987"
 dependencies = [
  "serde",
  "serde_json",
@@ -127,7 +127,7 @@ dependencies = [
 [[package]]
 name = "gizmo-package"
 version = "0.7.0"
-source = "git+https://github.com/jleugeri/gizmos#cd303257d7af95f41ce317317469587e2ac6e9d1"
+source = "git+https://github.com/jleugeri/gizmos#c546f349b7fe20f03e8752ea7017647ddac15987"
 dependencies = [
  "gizmo-core",
  "js-sys",
@@ -143,7 +143,7 @@ dependencies = [
 [[package]]
 name = "gizmo-player"
 version = "0.7.0"
-source = "git+https://github.com/jleugeri/gizmos#cd303257d7af95f41ce317317469587e2ac6e9d1"
+source = "git+https://github.com/jleugeri/gizmos#c546f349b7fe20f03e8752ea7017647ddac15987"
 dependencies = [
  "gizmo-author",
  "gizmo-components",
@@ -165,12 +165,13 @@ dependencies = [
  "gizmo-package",
  "gizmo-player",
  "schem-gizmo",
+ "serde_json",
 ]
 
 [[package]]
 name = "gizmo-timeline"
 version = "0.7.0"
-source = "git+https://github.com/jleugeri/gizmos#cd303257d7af95f41ce317317469587e2ac6e9d1"
+source = "git+https://github.com/jleugeri/gizmos#c546f349b7fe20f03e8752ea7017647ddac15987"
 dependencies = [
  "serde",
  "serde_json",
@@ -268,8 +269,9 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "schem-gizmo"
 version = "0.7.0"
-source = "git+https://github.com/jleugeri/schem-gizmo#0c6474080157604c7b0fb267692415cc77486d65"
+source = "git+https://github.com/jleugeri/schem-gizmo#189a2856416611a74d0437f5db9f2e83275d218a"
 dependencies = [
+ "gizmo-components",
  "gizmo-package",
  "schem-layout",
  "schem-wasm",
@@ -279,7 +281,7 @@ dependencies = [
 [[package]]
 name = "schem-layout"
 version = "0.7.0"
-source = "git+https://github.com/jleugeri/schem-gizmo#0c6474080157604c7b0fb267692415cc77486d65"
+source = "git+https://github.com/jleugeri/schem-gizmo#189a2856416611a74d0437f5db9f2e83275d218a"
 dependencies = [
  "serde",
  "serde_json",
@@ -288,7 +290,7 @@ dependencies = [
 [[package]]
 name = "schem-wasm"
 version = "0.7.0"
-source = "git+https://github.com/jleugeri/schem-gizmo#0c6474080157604c7b0fb267692415cc77486d65"
+source = "git+https://github.com/jleugeri/schem-gizmo#189a2856416611a74d0437f5db9f2e83275d218a"
 dependencies = [
  "schem-layout",
  "serde",
