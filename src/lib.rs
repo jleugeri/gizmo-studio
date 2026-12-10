@@ -97,9 +97,10 @@ mod tests {
             "engine": {
                 "initial": "low",
                 "states": {
-                    "low": { "label": "Low", "set": { "v(x)": { "value": 0.0 } }, "transitions": { "up": { "to": "high" } } },
+                    "low": { "label": "Low", "set": { "v(x)": { "value": 0.0 } } },
                     "high": { "label": "High", "set": { "v(x)": { "value": 1.8 } } }
-                }
+                },
+                "transitions": [{ "from": "low", "to": "high", "on": "up" }]
             }
         });
         let inst = Instance::from_doc(doc);

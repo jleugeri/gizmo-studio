@@ -136,6 +136,61 @@ async function run() {
     await until(() => doc.querySelector(`#pane .studio-fsm-svg [data-state="${id}"]`)?.classList.contains('live'), 3000, `state ${id} selected`);
   });
 
+  // Pointer events at the centre of an element (or offset from it).
+  const centre = (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  const pointer = (type, target, { x, y }) =>
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 7, clientX: x, clientY: y }));
+  const node = (id) => doc.querySelector(`#pane .studio-fsm-svg [data-state="${id}"]`);
+
+  await check('state machine: drag a state to move it; drag its handle onto a state to add a transition', async () => {
+    await openTab('State machine');
+    await until(() => node('go'), 6000, 'the graph');
+    const x0 = Number(node('go').dataset.x);
+    const p = centre(node('go').querySelector('rect'));
+    pointer('pointerdown', node('go'), p);
+    pointer('pointermove', node('go'), { x: p.x + 30, y: p.y });
+    pointer('pointerup', node('go'), { x: p.x + 30, y: p.y });
+    await until(() => Math.abs(Number(node('go')?.dataset.x) - (x0 + 30)) < 3, 3000, 'go moved by 30');
+
+    const count = $$('#pane .studio-fsm-svg [data-transition]').length;
+    const from = node('walk');
+    pointer('pointermove', from.querySelector('rect'), centre(from.querySelector('rect')));
+    const handle = await until(() => doc.querySelector('#pane .studio-fsm-svg .fsm-handle'), 3000, 'the handle');
+    const h = centre(handle);
+    pointer('pointerdown', handle, h);
+    const to = centre(node('go').querySelector('rect'));
+    pointer('pointermove', handle, to);
+    pointer('pointerup', handle, to);
+    await until(() => $$('#pane .studio-fsm-svg [data-transition]').length === count + 1, 3000, 'a new transition');
+    await until(() => visibleSide().includes('Transition'), 3000, 'the Transition panel');
+  });
+
+  await check('a transition’s condition is built from drop-downs and shows on its arrow', async () => {
+    const panel = () => $$('#side > section').find((b) => b.title === 'Transition');
+    button('+ Condition', panel()).click();
+    const op = await until(() => panel().querySelector('.studio-cond-op'), 3000, 'the condition');
+    await until(() => $$('#pane .fsm-tr.sel .fsm-edge-label').some((t) => /\[0 = 0\]/.test(t.textContent)), 3000, 'the condition on the arrow');
+    op.value = 'not';
+    op.dispatchEvent(new Event('change', { bubbles: true }));
+    await until(() => $$('#pane .fsm-tr.sel .fsm-edge-label').some((t) => /\[¬0\]/.test(t.textContent)), 3000, '¬ on the arrow');
+    const kind = panel().querySelector('.studio-cond-kind');
+    kind.value = 'sub';
+    kind.dispatchEvent(new Event('change', { bubbles: true }));
+    await until(() => panel().querySelectorAll('.studio-cond-op').length === 2, 3000, 'a nested condition');
+  });
+
+  await check('memory: what the selected state does to a memory, with a faint line to it', async () => {
+    button('+ Memory', doc.getElementById('pane')).click();
+    const row = () => doc.querySelector('#pane .studio-mem-row[data-var]');
+    await until(row, 3000, 'a memory row');
+    node('slow').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const op = await until(() => node('slow')?.classList.contains('live') && row().querySelector('select'), 3000, 'the state column');
+    op.value = '+=';
+    op.dispatchEvent(new Event('change', { bubbles: true }));
+    await until(() => row()?.classList.contains('set'), 3000, 'the memory set by the state');
+    await until(() => doc.querySelector('#pane .studio-fsm-links path'), 3000, 'the faint line');
+  });
+
   await check('the sidebar follows the open tab', async () => {
     await openTab('Drawing');
     const drawing = visibleSide().join(',');
@@ -169,25 +224,16 @@ async function run() {
     expect(!doc.querySelector('[data-key="walk"] textarea'), 'a stop still shows JSON');
   });
 
-  await check('state machine: + Row in a state’s Set adds what is not set yet, and keeps the others', async () => {
+  await check('state machine: + Row in a state’s Set says when every picture key is set', async () => {
     await openTab('State machine');
+    node('go').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     const box = () => $$('#side > section').find((b) => b.title === 'State');
-    const sets = () => [...box().querySelector('.studio-table-wrap').querySelectorAll('.studio-table select')].filter((_, k) => k % 2 === 0).map((x) => x.value);
-    const before = await until(() => box() && sets(), 4000, 'the State panel');
+    const sets = () => [...box().querySelector('.studio-table').querySelectorAll('select')].filter((_, k) => k % 2 === 0).map((x) => x.value);
+    const before = await until(() => box() && !box().hidden && sets(), 4000, 'the State panel');
     // The traffic light's states set every key: nothing left to add, and it says so.
-    button('+ Row', box().querySelector('.studio-table-wrap')).click();
-    await until(() => /every key and variable/.test(text('#pane .studio-status')), 3000, 'the “nothing left” message');
+    button('+ Row', box()).click();
+    await until(() => /every picture key/.test(text('#pane .studio-status')), 3000, 'the “nothing left” message');
     expect(sets().length === before.length, 'a row was added anyway');
-    // With a variable there is one more thing to set.
-    const vars = $$('#side > section').find((b) => b.title === 'Variables');
-    button('+ Row', vars).click();
-    await until(() => $$('#side > section').find((b) => b.title === 'Variables').querySelector('.studio-table input[type=text]'), 3000, 'a variable');
-    button('+ Row', box().querySelector('.studio-table-wrap')).click();
-    const after = await until(() => sets().length > before.length && sets(), 3000, 'a new Set row');
-    expect(before.every((t) => after.includes(t)) && new Set(after).size === after.length, `Set rows: ${before} → ${after}`);
-    const del = [...box().querySelector('.studio-table-wrap .studio-table').querySelectorAll('button')].pop();
-    del.click();
-    await until(() => sets().length === before.length, 3000, 'the row removed again');
   });
 
   await check('the preview runs: Press to cross leads to Walk', async () => {
