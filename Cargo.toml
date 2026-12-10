@@ -1,0 +1,51 @@
+# Johannes' Gizmo Studio: Studio (gizmos' page) with the gizmo packages it has built in, hosted on
+# this repository's Pages and installed locally as `gizmo`. Anyone can assemble their own the same
+# way: a crate like this one, naming the packages.
+#
+#   scripts/build.sh             # the site into web/: Studio's page, its module, the editors
+#   scripts/build.sh --install   # … and this Studio's `gizmo` into ~/.cargo/bin
+#
+# Adding a package: a dependency below and a line in `packages()` (src/lib.rs).
+[package]
+name = "gizmo-studio"
+version = "0.7.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "gizmo"
+path = "src/main.rs"
+
+[features]
+# The packages' editors (their web files, and the Rust they run, e.g. schem's layout session):
+# Studio's own module has them; the module that Studio exports with published figures does not
+# (`--no-default-features`, scripts/build.sh).
+default = ["editors"]
+editors = ["schem-gizmo/editor", "gizmo-dpc/editor"]
+
+# Everything by git, gizmos included: the other repositories depend on gizmos by the same URL, so
+# there is one gizmos and one package contract. Working on them side by side: patch them to local
+# checkouts in `.cargo/config.toml` (gitignored; see README.md).
+[dependencies]
+gizmo-package = { git = "https://github.com/jleugeri/gizmos" }
+gizmo-player = { git = "https://github.com/jleugeri/gizmos", features = ["package"] }
+schem-gizmo = { git = "https://github.com/jleugeri/schem-gizmo", features = ["packages"] }
+gizmo-dpc = { git = "https://github.com/jleugeri/dpc-gizmos", default-features = false, features = ["package"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+gizmo-cli = { git = "https://github.com/jleugeri/gizmos" }
+
+[workspace]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false

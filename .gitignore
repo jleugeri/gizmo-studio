@@ -1,0 +1,7 @@
+/target
+# Built by scripts/build.sh (Pages builds it too).
+/web
+# Local checkouts of gizmos and the package repositories (see README.md).
+/.cargo/
+.DS_Store
+__pycache__/
