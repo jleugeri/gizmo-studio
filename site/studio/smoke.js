@@ -297,8 +297,15 @@ async function run() {
     view.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, composed: true }));
     const lit = () => $$('#tabs button.ps-tab-hint').map((b) => b.textContent);
     await until(() => lit().some((t) => t.startsWith('Drawing')), 2000, () => `the Drawing tab lit (lit: ${lit().join(', ') || 'none'})`);
+    // The controls bar lights the sidebar's Controls box.
+    const bar = doc.querySelector('#pane [data-view-kind="nav"]');
+    if (bar) {
+      bar.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, composed: true }));
+      await until(() => doc.querySelector('#side > section.ps-side-hint'), 2000, 'the Controls box lit');
+    }
     doc.querySelector('#pane .ps-preview').dispatchEvent(new PointerEvent('pointerleave'));
     await until(() => !lit().length, 2000, 'the hint gone');
+    expect(!doc.querySelector('#side > section.ps-side-hint'), 'the Controls hint stayed');
   });
 
   await check('the preview runs: Press to cross leads to Walk', async () => {
