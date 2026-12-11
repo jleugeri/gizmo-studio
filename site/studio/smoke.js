@@ -227,7 +227,9 @@ async function run() {
 
   await check('memory: what the selected state does to a memory, with a faint line to it', async () => {
     doc.querySelector('#pane .studio-mem-hdr button[title="A new memory"]').click();
-    const row = () => doc.querySelector('#pane .studio-mem-row[data-var]');
+    // (The drawing's keys come first, as predefined memories; the new one is an own memory.)
+    expect(doc.querySelector('#pane .studio-mem-row.studio-mem-key'), 'the drawing’s keys in the memory panel');
+    const row = () => doc.querySelector('#pane .studio-mem-row[data-var]:not(.studio-mem-key)');
     await until(row, 3000, 'a memory row');
     node('slow').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     const op = await until(() => node('slow')?.classList.contains('live') && row().querySelector('select'), 3000, 'the state column');
@@ -270,16 +272,21 @@ async function run() {
     expect(!doc.querySelector('[data-key="walk"] textarea'), 'a stop still shows JSON');
   });
 
-  await check('state machine: + Row in a state’s Set says when every picture key is set', async () => {
+  await check('state machine: a state’s Sets table holds keys and memories; + Row offers a memory once every key is set', async () => {
     await openTab('State machine');
     node('go').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     const box = () => $$('#side > section').find((b) => b.title === 'State');
-    const sets = () => [...box().querySelector('.studio-table').querySelectorAll('select')].filter((_, k) => k % 2 === 0).map((x) => x.value);
-    const before = await until(() => box() && !box().hidden && sets(), 4000, 'the State panel');
-    // The traffic light's states set every key: nothing left to add, and it says so.
+    const sets = () => [...box().querySelector('.studio-table').querySelectorAll('select')].filter((_, k) => k % 2 === 0);
+    const before = await until(() => box() && !box().hidden && sets().length, 4000, 'the State panel');
+    // The traffic light's states set every key: the next row is a memory.
     button('+ Row', box()).click();
-    await until(() => /every picture key/.test(text('#pane .studio-status')), 3000, 'the “nothing left” message');
-    expect(sets().length === before.length, 'a row was added anyway');
+    const added = await until(() => sets().length > before && sets().at(-1), 3000, 'a new row');
+    const group = added.selectedOptions[0]?.parentElement?.label;
+    expect(group === 'Memory', `the new row is from “${group}”`);
+    // Take it away again (the later checks use the traffic light as it was).
+    const dels = [...box().querySelectorAll('.studio-table button[title="Remove row"]')];
+    dels.at(-1).click();
+    await until(() => sets().length === before, 3000, 'the row removed');
   });
 
   await check('the preview runs: Press to cross leads to Walk', async () => {
