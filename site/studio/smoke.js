@@ -229,6 +229,8 @@ async function run() {
     doc.querySelector('#pane .studio-mem-hdr button[title="A new memory"]').click();
     // (The drawing's keys come first, as predefined memories; the new one is an own memory.)
     expect(doc.querySelector('#pane .studio-mem-row.studio-mem-key'), 'the drawing’s keys in the memory panel');
+    const base = doc.querySelector('#pane .studio-mem-row.studio-mem-key .studio-hint')?.textContent;
+    expect(Number.isFinite(Number(base)), `a key’s start shows its base value (got “${base}”)`);
     const row = () => doc.querySelector('#pane .studio-mem-row[data-var]:not(.studio-mem-key)');
     await until(row, 3000, 'a memory row');
     node('slow').dispatchEvent(new MouseEvent('click', { bubbles: true }));
