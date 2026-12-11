@@ -483,6 +483,19 @@ async function run() {
     await until(() => Math.abs((find()?.getBoundingClientRect().left ?? x0) - x0) > 3, 4000, `mark ${id} to move`);
   });
 
+  await check('the Trace tab shows a held trace as lanes above its JSON, and follows edits', async () => {
+    await newInstance('trace-player', 'smoke-lanes');
+    await openTab('Trace');
+    await until(() => doc.querySelector('#pane .ps-trace-lanes svg'), 4000, 'the timeline above the JSON');
+    const ta = await until(() => doc.querySelector('#pane textarea'), 4000, 'the JSON');
+    const t = JSON.parse(ta.value);
+    t.channels = [{ id: 'gate', label: 'Gate', kind: 'intervals', spans: [[0.2, 0.6]] }];
+    ta.value = JSON.stringify(t, null, 2);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    ta.dispatchEvent(new Event('change', { bubbles: true }));
+    await until(() => doc.querySelector('#pane .ps-trace-lanes [data-lane="gate"]'), 4000, 'the Gate lane');
+  });
+
   await check('files: a recording is added in its field and deleted again; Reading simulator output shows only then; form labels are words', async () => {
     await newInstance('trace-player', 'smoke-trace');
     await openTab('Trace');
