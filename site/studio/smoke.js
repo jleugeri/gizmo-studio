@@ -289,6 +289,16 @@ async function run() {
     await until(() => sets().length === before, 3000, 'the row removed');
   });
 
+  await check('the preview: pointing at the drawing lights up the Drawing tab', async () => {
+    await openTab('Preview');
+    const view = await until(() => doc.querySelector('#pane [data-view="schema"]'), 6000, 'the drawing in the preview');
+    view.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, composed: true }));
+    const lit = () => $$('#tabs button.ps-tab-hint').map((b) => b.textContent);
+    await until(() => lit().some((t) => t.startsWith('Drawing')), 2000, () => `the Drawing tab lit (lit: ${lit().join(', ') || 'none'})`);
+    doc.querySelector('#pane .ps-preview').dispatchEvent(new PointerEvent('pointerleave'));
+    await until(() => !lit().length, 2000, 'the hint gone');
+  });
+
   await check('the preview runs: Press to cross leads to Walk', async () => {
     await openTab('Preview');
     const cross = await until(() => button('Press to cross', doc.getElementById('pane')), 6000, 'the Press to cross button');
