@@ -8,7 +8,7 @@
 # Adding a package: a dependency below and a line in `packages()` (src/lib.rs).
 [package]
 name = "gizmo-studio"
-version = "0.9.0"
+version = "1.0.0"
 edition = "2024"
 license = "MIT"
 publish = false
