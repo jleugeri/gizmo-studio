@@ -453,6 +453,26 @@ async function run() {
     await until(() => button('Original order', doc.getElementById('pane')), 4000, 'Original order');
   });
 
+  await check('the preview: dragging an input’s edge on the timeline moves it', async () => {
+    // smoke-network (the dpc example) lets readers drag its inputs' edges; marks carry data-mark.
+    await openTab('Preview');
+    const marks = () => $$('#pane .gizmo *').flatMap((e) => (e.shadowRoot ? [...e.shadowRoot.querySelectorAll('[data-mark][data-draggable]')] : []));
+    const mark = await until(() => marks()[0], 8000, 'a draggable mark on the timeline');
+    const id = mark.getAttribute('data-mark');
+    const find = () => marks().find((m) => m.getAttribute('data-mark') === id);
+    const x0 = mark.getBoundingClientRect().left;
+    const r = mark.getBoundingClientRect();
+    const at = (x) => ({ bubbles: true, composed: true, button: 0, pointerId: 1, clientX: x, clientY: r.top + r.height / 2 });
+    const x = r.left + 1;
+    mark.dispatchEvent(new PointerEvent('pointerdown', at(x)));
+    for (let k = 1; k <= 5; k++) {
+      mark.dispatchEvent(new PointerEvent('pointermove', at(x + k * 8)));
+      await wait(30);
+    }
+    mark.dispatchEvent(new PointerEvent('pointerup', at(x + 40)));
+    await until(() => Math.abs((find()?.getBoundingClientRect().left ?? x0) - x0) > 3, 4000, `mark ${id} to move`);
+  });
+
   await check('files: a recording is added in its field and deleted again; Reading simulator output shows only then; form labels are words', async () => {
     await newInstance('trace-player', 'smoke-trace');
     await openTab('Trace');
