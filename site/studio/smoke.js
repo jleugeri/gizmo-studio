@@ -416,10 +416,10 @@ async function run() {
     await openTab('Drawing');
     const m = await until(() => doc.querySelector('#pane .ps-block-menu'), 4000, 'the block menu');
     const opts = [...m.options].map((o) => o.text);
-    expect(opts.includes('Generate from Schematic again') && opts.includes('Switch to Network…') && !opts.includes('Generate from Network'), `menu: ${opts.join(' | ')}`);
+    expect(opts.includes('Generate from Schematic again') && opts.includes('Switch to Neuron…') && !opts.includes('Generate from Neuron'), `menu: ${opts.join(' | ')}`);
     let asked = '';
     frame.contentWindow.confirm = (q) => ((asked = q), false);
-    await blockMenu('Switch to Network…');
+    await blockMenu('Switch to Neuron…');
     expect(/comes from the Schematic/.test(asked) && tabs().includes('Drawing'), `asked “${asked}”; tabs ${tabs().join(' | ')}`);
     frame.contentWindow.confirm = () => true;
     // Back to the schematic (the note check below uses it).
@@ -427,14 +427,14 @@ async function run() {
     await until(() => !tabs().includes('Drawing'), 6000, 'no Drawing tab again');
   });
 
-  await check('a new instance can start from a generator: a state machine whose drawing a network makes', async () => {
-    await newInstance('fsm', 'smoke-from-network', { from: '/network' });
-    await until(() => tabs().includes('Network') && !tabs().includes('Drawing'), 6000, 'the Network tab, no Drawing tab');
-    await until(() => doc.querySelector('#pane .dpc-net-neuron svg'), 6000, () => `the network editor (tabs ${$$('#tabs button').map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' | ')})`);
-    // The one problem: the machine has no states yet (the network is fine).
+  await check('a new instance can start from a generator: a state machine whose drawing a neuron makes', async () => {
+    await newInstance('fsm', 'smoke-from-network', { from: '/morphology' });
+    await until(() => tabs().includes('Neuron') && !tabs().includes('Drawing'), 6000, 'the Neuron tab, no Drawing tab');
+    await until(() => doc.querySelector('#pane .dpc-m-canvas svg [data-comp]'), 6000, () => `the morphology editor (tabs ${$$('#tabs button').map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')).join(' | ')})`);
+    // The one problem: the machine has no states yet (the neuron is fine).
     await until(() => /no states yet/.test(doc.querySelector('.ps-problems')?.textContent || ''), 8000, 'the problem: no states yet');
     const problems = doc.querySelector('.ps-problems').textContent;
-    expect(text('#status').startsWith('1 problem') && !/network/i.test(problems), `status ${text('#status')}: ${problems}`);
+    expect(text('#status').startsWith('1 problem') && !/morphology|neuron/i.test(problems), `status ${text('#status')}: ${problems}`);
     $$('#instances button').find((b) => b.firstChild.textContent === 'smoke-light').click();
     await until(() => doc.querySelector('#instances button.on')?.firstChild?.textContent === 'smoke-light', 6000, 'smoke-light open');
   });
@@ -455,14 +455,14 @@ async function run() {
     await until(() => [...doc.querySelectorAll('.note-row')].some((n) => n.textContent.includes('smoke note')), 6000, 'the note in the schematic');
   });
 
-  await check('dpc’s network editor (a package editor) shows the network and its neuron, drawn by the package', async () => {
-    // A trace player playing a network's simulation (an example the dpc component brings).
+  await check('dpc’s simulation editor shows the live simulated timeline and edits input spikes', async () => {
+    // A trace player playing a dynamics simulation (an example the dpc component brings).
     await newInstance('trace-player', 'smoke-network', { example: 'dpc-sequence1' });
-    await openTab('Network');
-    const sections = await until(() => $$('#pane summary').map((s) => s.textContent), 6000, 'the network editor');
+    await openTab('Simulation');
+    const sections = await until(() => $$('#pane summary').map((s) => s.textContent), 6000, 'the simulation editor');
     expect(sections.some((s) => s.startsWith('Inputs')) && sections.some((s) => s.startsWith('Synapses')), `sections: ${sections.join(',')}`);
-    await until(() => doc.querySelector('#pane .dpc-net-neuron svg #n0-body'), 6000, 'the neuron in the editor');
-    // The figure shows the blog's drawing of that neuron (held; the network could make one).
+    await until(() => doc.querySelector('#pane .dpc-d-timeline [data-lane="syn_a1"]'), 6000, 'the simulated timeline in the editor');
+    // The figure shows the blog's drawing of that neuron (held; morphology could make one).
     await openTab('Preview');
     // (Views draw in shadow roots.)
     const inFigure = () => $$('#pane .gizmo *').some((e) => e.shadowRoot?.querySelector('#soma-body'));
@@ -492,17 +492,32 @@ async function run() {
     await until(() => Math.abs((find()?.getBoundingClientRect().left ?? x0) - x0) > 3, 4000, `mark ${id} to move`);
   });
 
-  await check('the Trace tab shows a held trace as lanes above its JSON, and follows edits', async () => {
+  await check('the Trace tab edits a held trace directly on its timeline', async () => {
     await newInstance('trace-player', 'smoke-lanes');
     await openTab('Trace');
-    await until(() => doc.querySelector('#pane .ps-trace-lanes svg'), 4000, 'the timeline above the JSON');
-    const ta = await until(() => doc.querySelector('#pane textarea'), 4000, 'the JSON');
-    const t = JSON.parse(ta.value);
-    t.channels = [{ id: 'gate', label: 'Gate', kind: 'intervals', spans: [[0.2, 0.6]] }];
-    ta.value = JSON.stringify(t, null, 2);
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
-    ta.dispatchEvent(new Event('change', { bubbles: true }));
-    await until(() => doc.querySelector('#pane .ps-trace-lanes [data-lane="gate"]'), 4000, 'the Gate lane');
+    await until(() => doc.querySelector('#pane .tr-wrap svg.tr-svg'), 4000, 'the interactive trace editor');
+    button('+ Channel', doc.getElementById('pane')).click();
+    const kindSel = await until(() => doc.querySelector('#pane .tr-gutter select.tr-kind'), 4000, 'the channel kind selector');
+    kindSel.value = 'intervals';
+    kindSel.dispatchEvent(new Event('change'));
+    await until(() => button('Arrows', doc.getElementById('pane')), 4000, 'the Arrows look pill');
+    button('Arrows', doc.getElementById('pane')).click();
+    button('Edge', doc.getElementById('pane')).click();
+    button('+ Marker', doc.getElementById('pane')).click();
+    await until(() => doc.querySelector('#pane [data-mark^="marker:"]'), 4000, 'the marker on the timeline');
+    await openTab('Preview');
+    await until(() => $$('#pane .gizmo *').some((e) => e.shadowRoot?.querySelector('[data-mark^="marker:"]')), 6000, 'the marker in the preview');
+  });
+
+  await check('dpc morphology and simulation pair together on a trace player', async () => {
+    await newInstance('trace-player', 'smoke-dpc-split', { from: '/morphology' });
+    await until(() => tabs().includes('Neuron') && tabs().includes('Trace'), 6000, 'Neuron and Trace tabs');
+    await openTab('Trace');
+    await blockMenu('Generate from Simulation');
+    await until(() => tabs().includes('Neuron') && tabs().includes('Simulation') && !tabs().includes('Trace'), 6000, 'Neuron and Simulation tabs');
+    await until(() => doc.querySelector('#pane .dpc-d-timeline [data-lane="syn_a1"]'), 6000, 'the simulated timeline');
+    await openTab('Preview');
+    await until(() => $$('#pane .gizmo *').some((e) => e.shadowRoot?.querySelector('[data-comp="soma"]')), 6000, 'generated neuron in preview');
   });
 
   await check('files: a recording is added in its field and deleted again; Reading simulator output shows only then; form labels are words', async () => {

@@ -70,7 +70,7 @@ mod tests {
         }
         // The editors of schem and dpc come along.
         let editors: Vec<&str> = ps.editors().iter().map(|e| e.id).collect();
-        assert_eq!(editors, ["schem", "dpc-network"]);
+        assert_eq!(editors, ["schem", "dpc-morphology", "dpc-dynamics"]);
         // Every example is valid, and generates the instance a page runs. The trace player
         // offers dpc's figures too.
         let trace = ps.get("trace-player").unwrap().manifest().examples;
@@ -105,15 +105,17 @@ mod tests {
         use serde_json::json;
         let ps = packages();
         let p = ps.get("trace-player").unwrap();
-        let network = p.example("dpc-sequence1").unwrap().doc["network"].clone();
+        let morphology = gizmo_dpc::package::example_morphology();
+        let dynamics = gizmo_dpc::package::example_dynamics();
         let doc = json!({
             "gizmo": format!("trace-player@{}", p.manifest().version),
             "caption": "Two-stage gating: A then B makes the soma fire; reversed, it stays silent.",
-            "network": network,
-            "views": { "schema": { "adapted": { "by": "dpc/neuron@1", "from": "/network" } } },
-            "trace": { "adapted": { "by": "dpc/simulate@1", "from": "/network" } },
+            "morphology": morphology,
+            "dynamics": dynamics,
+            "views": { "schema": { "adapted": { "by": "dpc/neuron@1", "from": "/morphology" } } },
+            "trace": { "adapted": { "by": "dpc/simulate@1", "from": "/dynamics" } },
             "engine": { "speed": 1.0, "units_per_sec": 100.0, "mode": "loop", "scrub": true, "zoom": true,
-                        "edit_markers": false, "channels": [{ "id": "syn_a1", "drag_trace": true }, { "id": "syn_a2", "drag_trace": true }, { "id": "syn_b1", "drag_trace": true }, { "id": "syn_b2", "drag_trace": true }], "reverse": true }
+                        "edit_markers": false, "reverse": true }
         });
         let inst = Instance::from_doc(doc);
         let issues = p.validate(&inst);
