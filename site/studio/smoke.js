@@ -274,6 +274,32 @@ async function run() {
     expect(!doc.querySelector('[data-key="walk"] textarea'), 'a stop still shows JSON');
   });
 
+  await check('keyframe editor: gradient stop bar, typed controls, element property picker, and copy stop', async () => {
+    await openTab('Drawing');
+    const walk = await until(() => doc.querySelector('[data-key="walk"]'), 4000, 'walk key');
+    expect(walk.querySelector('.ks-grad-bar') && walk.querySelectorAll('.ks-stop-handle').length >= 2, 'gradient bar and stop handles');
+    walk.querySelector('.ks-stop-handle').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+    walk.querySelector('.ks-stop-handle').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
+    const insp = await until(() => doc.querySelector('[data-key="walk"] .ks-stop-inspector'), 3000, 'active stop inspector');
+    expect(insp.querySelector('.ks-prop-ctrl input[type="range"]'), 'typed opacity slider');
+    const copySel = insp.querySelector('.ks-stop-head select');
+    copySel.value = '__new__';
+    copySel.dispatchEvent(new Event('change'));
+    const copyKey = await until(() => doc.querySelector('[data-key="walk_copy"]'), 3000, 'copied key');
+    expect(copyKey, 'walk_copy created');
+    // Click #red-on on the drawing and pick `fill` to seed a colour picker on walk_copy.
+    const redEl = await until(() => doc.querySelector('#pane .ks-svg svg [id="red-on"]'), 3000, '#red-on in SVG');
+    redEl.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+    redEl.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
+    const pickFill = await until(() => doc.querySelector('#side [data-pick-attr="fill"]'), 3000, '+ fill picker');
+    pickFill.click();
+    await until(() => doc.querySelector('[data-key="walk_copy"] input[type="color"]'), 3000, 'colour picker added');
+    // Clean up walk_copy and deselect so smoke-light stays untouched.
+    doc.querySelector('[data-key="walk_copy"] button[title="Remove this key"]').click();
+    await until(() => !doc.querySelector('[data-key="walk_copy"]'), 3000, 'walk_copy removed');
+    doc.querySelector('#side .ks-close')?.click();
+  });
+
   await check('state machine: a state’s Sets table holds keys and memories; + Row offers a memory once every key is set', async () => {
     await openTab('State machine');
     node('go').dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -507,6 +533,21 @@ async function run() {
     await until(() => doc.querySelector('#pane [data-mark^="marker:"]'), 4000, 'the marker on the timeline');
     await openTab('Preview');
     await until(() => $$('#pane .gizmo *').some((e) => e.shadowRoot?.querySelector('[data-mark^="marker:"]')), 6000, 'the marker in the preview');
+  });
+
+  await check('multi-view linking: view badge, view selection highlights tabs, and edit in place', async () => {
+    await openTab('Trace');
+    const badge = await until(() => doc.querySelector('#pane .ps-views-badge'), 4000, 'Views badge in Trace header');
+    expect(/Drawing/.test(badge.textContent) && /Timeline/.test(badge.textContent), `badge: ${badge.textContent}`);
+    await openTab('Preview');
+    const tlPill = await until(() => doc.querySelector('#pane .ps-view-pills button[data-slot="activity"]'), 4000, 'Timeline view pill');
+    tlPill.click();
+    await until(() => $$('#tabs button.ps-tab-selected').some((b) => b.textContent.startsWith('Trace')), 3000, 'Trace tab highlighted');
+    const editBtn = doc.querySelector('#pane .ps-edit-inplace');
+    editBtn.click();
+    await until(() => doc.querySelector('#pane .ps-inplace .tr-wrap'), 4000, 'Trace editor mounted in place');
+    button('Close', doc.querySelector('#pane .ps-inplace')).click();
+    await until(() => doc.querySelector('#pane .ps-inplace')?.hidden, 3000, 'in-place drawer closed');
   });
 
   await check('dpc morphology and simulation pair together on a trace player', async () => {
