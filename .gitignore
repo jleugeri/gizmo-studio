@@ -3,5 +3,6 @@
 /web
 # Local checkouts of gizmos and the package repositories (see README.md).
 /.cargo/
+/.claude/
 .DS_Store
 __pycache__/
