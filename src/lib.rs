@@ -40,16 +40,12 @@ fn with_network(p: Package, trace: bool) -> Package {
 /// The gizmo packages this Studio has built in (those whose features are on).
 pub fn packages() -> Packages {
     let mut ps = Packages::new();
-    // Plain branches, so the linker drops a gizmo whose feature is off.
-    if cfg!(feature = "keyframe-inspector") {
-        ps.add(with_network(gizmo_player::package::inspector(), false));
-    }
-    if cfg!(feature = "fsm") {
-        ps.add(with_network(gizmo_player::package::fsm(), false));
-    }
-    if cfg!(feature = "trace-player") {
-        ps.add(with_network(gizmo_player::package::trace_player(), true));
-    }
+    #[cfg(feature = "keyframe-inspector")]
+    ps.add(with_network(gizmo_player::package::inspector(), false));
+    #[cfg(feature = "fsm")]
+    ps.add(with_network(gizmo_player::package::fsm(), false));
+    #[cfg(feature = "trace-player")]
+    ps.add(with_network(gizmo_player::package::trace_player(), true));
     ps
 }
 
