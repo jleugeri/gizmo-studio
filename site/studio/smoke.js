@@ -822,6 +822,31 @@ async function run() {
     await until(() => doc.querySelector('#pane [data-view="activity"]'), 8000, 'acc-dpc timeline');
   });
 
+  await check('key bindings: unified sidebar UI binds FSM signals and trace channels to drawing keys', async () => {
+    await newInstance('fsm', 'smoke-bind-fsm');
+    await openTab('Preview');
+    const kbBox = await until(() => $$('#side > section').find((b) => b.title === 'Key bindings' && !b.hidden), 6000, 'Key bindings box on fsm Preview');
+    const walkRow = await until(() => kbBox.querySelector('.kb-row[data-key="walk"]'), 4000, 'walk key row');
+    const sel = walkRow.querySelector('select.kb-sel');
+    const opts = [...sel.options].map((o) => o.value);
+    expect(opts.includes('green') && opts.includes('crossings'), `missing fsm signals in Key bindings: ${opts.join(', ')}`);
+    const walkEl = () => doc.querySelector('#pane [data-view="schema"]')?.shadowRoot?.querySelector('#walk');
+    await until(() => walkEl(), 4000, '#walk in preview');
+    expect(Number(walkEl().getAttribute('opacity')) < 0.5, 'walk should start off in go state');
+    sel.value = 'green';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    await until(() => Number(walkEl()?.getAttribute('opacity')) > 0.5, 4000, 'walk lit after binding walk <- green');
+    const resetBtn = await until(() => kbBox.querySelector('.kb-reset'), 3000, 'Use defaults button in Key bindings');
+    resetBtn.click();
+    await until(() => Number(walkEl()?.getAttribute('opacity')) < 0.5, 4000, 'walk off again after Use defaults');
+
+    await newInstance('trace-player', 'smoke-bind-tp', { example: 'inverter' });
+    await openTab('Preview');
+    const tpBox = await until(() => $$('#side > section').find((b) => b.title === 'Key bindings' && !b.hidden), 6000, 'Key bindings box on trace-player Preview');
+    const tpRow = await until(() => tpBox.querySelector('.kb-row'), 4000, 'drawing key row on trace-player');
+    expect(tpRow.querySelector('select.kb-sel').options.length >= 2, 'trace-player Key bindings dropdown populated');
+  });
+
   // Served on a folder (`gizmo studio <folder>`): Studio works on its instances, live.
   const served = await fetch('../api/workspace').then((r) => (r.ok ? r.json() : null), () => null);
   if (served?.instances.length) {
