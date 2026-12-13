@@ -382,12 +382,18 @@ async function run() {
     for (const want of ['index.html', 'gizmo-host.js', 'gizmo.css', 'packages/fsm/package.js', `${dir}instance.json`, `${dir}generated/views/schema/view.svg`]) {
       expect(files.has(want), `no ${want} in the export`);
     }
-    const js = names.find((n) => /^modules\/[^/]+\/[^/]+\.js$/.test(n));
-    const wasm = names.find((n) => /^modules\/.+_bg\.wasm$/.test(n));
-    expect(js && wasm, 'no module in the export');
+    expect(files.has('modules/runtime-js/keyframes.js'), 'no keyframes.js in the export');
+    expect(files.has('modules/runtime-js/fsm.js'), 'no fsm.js in the export');
+    expect(!names.some((n) => n.endsWith('.wasm')), 'pure-JS export should not include .wasm');
     // As the published page: the exported module and the instance's generated files.
     const dec = new TextDecoder();
-    await loadWasmFromBlobs('upload://smoke-export', dec.decode(files.get(js)), files.get(wasm));
+    const kfUrl = URL.createObjectURL(new Blob([dec.decode(files.get('modules/runtime-js/keyframes.js'))], { type: 'text/javascript' }));
+    try {
+      const fsmJs = dec.decode(files.get('modules/runtime-js/fsm.js')).replace("'./keyframes.js'", JSON.stringify(kfUrl));
+      await loadWasmFromBlobs('upload://smoke-export', fsmJs);
+    } finally {
+      URL.revokeObjectURL(kfUrl);
+    }
     const fig = document.createElement('figure');
     fig.id = 'exported';
     log.append(fig);
