@@ -6,8 +6,9 @@ Johannes' [Gizmo Studio](https://leugering.science/gizmo-studio/): Studio, the p
 - gizmos' player packages (`keyframe-inspector`, `fsm`, `trace-player`), each drawing also
   drawable from a schematic;
 - schem's schematic editor, from [cmos-gizmos](https://github.com/jleugeri/schem-gizmo);
-- dpc's network (any gizmo's drawing, and the trace player's trace, simulated live in the page;
-  the blog's dpc figures are the trace player's examples) and its network editor, from
+- dpc's morphology and dynamics generators (any gizmo's drawing, and the trace player's trace,
+  simulated live in the page; the blog's dpc figures are the trace player's examples) and its
+  Neuron (`dpc-morphology`) and Simulation (`dpc-dynamics`) editors, from
   [dpc-gizmos](https://github.com/jleugeri/dpc-gizmos).
 
 The same packages run in the hosted Studio's WASM module and natively, in this Studio's `gizmo`.

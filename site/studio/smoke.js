@@ -683,6 +683,36 @@ async function run() {
     expect(mod.msg === 'ok-from-tar-editor' && mod.cssUrl.startsWith('blob:'), `imported tar editor: ${mod.msg}`);
   });
 
+  await check('schem multi-session (Step 28): two independent schem sessions run side by side on one page', async () => {
+    const [schemMod, wasmMod] = await Promise.all([
+      import('../engines/studio/editors/schem/editor/schem.js'),
+      import('../engines/studio/pkg/gizmo_studio.js'),
+    ]);
+    await wasmMod.default();
+    const c1 = doc.createElement('div');
+    const c2 = doc.createElement('div');
+    c1.style.cssText = 'width:400px;height:300px;';
+    c2.style.cssText = 'width:400px;height:300px;';
+    doc.body.append(c1, c2);
+    const makeSchem = (name) => ({ slug: name.toLowerCase(), name, grid: 1, components: [], nets: [], probes: [] });
+    const s1 = await schemMod.open({ value: makeSchem('First'), onChange: () => {}, wasm: wasmMod, inStudio: true });
+    const s2 = await schemMod.open({ value: makeSchem('Second'), onChange: () => {}, wasm: wasmMod, inStudio: true });
+    s1.mount('canvas', c1);
+    s2.mount('canvas', c2);
+    await until(() => c1.querySelector('svg') && c2.querySelector('svg'), 6000, 'both schem canvases mounted');
+    expect(c1.querySelector('#schemTitleLabel')?.textContent === 'First', `c1 title: ${c1.querySelector('#schemTitleLabel')?.textContent}`);
+    expect(c2.querySelector('#schemTitleLabel')?.textContent === 'Second', `c2 title: ${c2.querySelector('#schemTitleLabel')?.textContent}`);
+    s1.update(makeSchem('First Updated'));
+    await until(() => c1.querySelector('#schemTitleLabel')?.textContent === 'First Updated', 4000, 'c1 updated independently');
+    expect(c2.querySelector('#schemTitleLabel')?.textContent === 'Second', 'c2 untouched after s1.update');
+    s1.close();
+    expect(!c1.querySelector('svg') && c2.querySelector('svg'), 's1 closed without affecting s2');
+    expect(c2.querySelector('#schemTitleLabel')?.textContent === 'Second', 'c2 still intact after s1.close');
+    s2.close();
+    c1.remove();
+    c2.remove();
+  });
+
   await check('acceptance flows (Step 23): inverter, walkthrough, trace, and DPC figure from scratch', async () => {
     await newInstance('keyframe-inspector', 'acc-inverter', { from: '/schematics/schema' });
     await openTab('Preview');
