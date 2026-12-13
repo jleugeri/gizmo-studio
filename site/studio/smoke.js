@@ -777,13 +777,25 @@ async function run() {
     doc.querySelector('#side .studio-act-row button[title*="Delete action"]').click();
     await until(() => doc.getElementById('side').textContent.includes('Actions (1)'), 4000, 'action deleted');
 
-    // 4. Analog trace editing (+ Point & sample row on inverter's v(x) analog channel)
+    // 4. Analog trace editing (draggable sample markers, key binding hint, + Point on inverter's v(x))
     await newInstance('trace-player', 'smoke-analog');
     await openTab('Trace');
     const vxLane = await until(() => doc.querySelector('#pane .tr-gutter[data-lane="v(x)"]'), 4000, 'v(x) analog lane');
     vxLane.click();
     await until(() => button('+ Point', doc.getElementById('side')), 4000, '+ Point button in Channel panel');
+    expect(doc.getElementById('side').textContent.includes('Drives drawing key “v(x)”'), 'drawing key binding hint');
     expect(doc.getElementById('side').textContent.includes('Samples (7)'), 'Samples (7) initially');
+    const samplePt = await until(() => doc.querySelector('#pane circle[data-mark="sample:0:3"][data-draggable]'), 4000, 'draggable sample marker');
+    const valInputsBefore = [...doc.querySelectorAll('#side .tr-side-item input[title="Value"]')].map((i) => i.value);
+    const trSvg = doc.querySelector('#pane svg.tr-svg');
+    const ptR = samplePt.getBoundingClientRect();
+    trSvg.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, button: 0, pointerId: 1, clientX: ptR.left + ptR.width / 2, clientY: ptR.top + ptR.height / 2 }));
+    trSvg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true, button: 0, pointerId: 1, clientX: ptR.left + ptR.width / 2, clientY: ptR.top - 12 }));
+    trSvg.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true, button: 0, pointerId: 1, clientX: ptR.left + ptR.width / 2, clientY: ptR.top - 12 }));
+    await until(() => {
+      const now = [...doc.querySelectorAll('#side .tr-side-item input[title="Value"]')].map((i) => i.value);
+      return now[3] !== undefined && now[3] !== valInputsBefore[3];
+    }, 4000, 'sample value updated after dragging marker');
     button('+ Point', doc.getElementById('side')).click();
     await until(() => doc.getElementById('side').textContent.includes('Samples (8)'), 4000, 'Samples (8) after + Point');
   });
