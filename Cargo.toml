@@ -24,21 +24,21 @@ path = "src/main.rs"
 # Studio's own module: every gizmo, with the packages' editors (their web files, and the Rust they
 # run, e.g. schem's layout session), drawings made from schematics, validation and generation.
 default = ["editors", "keyframe-inspector", "fsm", "trace-player"]
-editors = ["schem-gizmo/editor", "gizmo-dpc/editor"]
+editors = ["gizmo-package/authoring", "gizmo-player/package", "dep:schem-gizmo", "schem-gizmo/editor", "dep:gizmo-dpc", "gizmo-dpc/editor"]
 # The gizmos. Without `editors`, one of them makes the module Studio exports with that gizmo's
 # figures: only what a page runs (`--no-default-features --features fsm`, scripts/build.sh).
 keyframe-inspector = []
 fsm = []
-trace-player = []
+trace-player = ["dep:gizmo-dpc"]
 
 # Everything by git, gizmos included: the other repositories depend on gizmos by the same URL, so
 # there is one gizmos and one package contract. Working on them side by side: patch them to local
 # checkouts in `.cargo/config.toml` (gitignored; see README.md).
 [dependencies]
-gizmo-package = { git = "https://github.com/jleugeri/gizmos" }
-gizmo-player = { git = "https://github.com/jleugeri/gizmos", features = ["package"] }
-schem-gizmo = { git = "https://github.com/jleugeri/schem-gizmo" }
-gizmo-dpc = { git = "https://github.com/jleugeri/dpc-gizmos", default-features = false, features = ["package"] }
+gizmo-package = { git = "https://github.com/jleugeri/gizmos", default-features = false }
+gizmo-player = { git = "https://github.com/jleugeri/gizmos", features = ["package-runtime"] }
+schem-gizmo = { git = "https://github.com/jleugeri/schem-gizmo", optional = true }
+gizmo-dpc = { git = "https://github.com/jleugeri/dpc-gizmos", default-features = false, features = ["package-runtime"], optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # schem's circuit tools for `gizmo mcp` (native only: the module stays small).

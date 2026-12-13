@@ -7,6 +7,7 @@
 // `window.smokeResult` is `{ passed, failed, failures }` when it is done (for a headless runner).
 
 import { definePackageInstance, initGizmos, loadWasmFromBlobs } from '../gizmo-host.js';
+import { uploadedPackages } from './packages.js';
 import { parseTar } from './tar.js';
 
 const log = document.getElementById('log');
@@ -600,6 +601,51 @@ async function run() {
     doc.getElementById('packagesDialog').close();
   });
 
+  await check('FSM polish: faint link to picture key in Memory panel and Escape clears selection', async () => {
+    $$('#instances button').find((b) => b.firstChild.textContent === 'smoke-light').click();
+    await until(() => doc.querySelector('#instances button.on')?.firstChild?.textContent === 'smoke-light', 6000, 'smoke-light open');
+    await openTab('State machine');
+    await until(() => node('walk'), 4000, 'walk node');
+    node('walk').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await until(() => node('walk')?.classList.contains('live'), 3000, 'walk selected');
+    await until(() => $$('#pane .studio-fsm-links path').length >= 1, 3000, 'faint link to picture key');
+    const stage = doc.querySelector('#pane .studio-fsm-stage');
+    stage.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await until(() => !node('walk')?.classList.contains('live'), 3000, 'Escape deselected walk');
+  });
+
+  await check('Preview Notes (Step 30): drop a note on an SVG drawing and resolve it', async () => {
+    await openTab('Preview');
+    const notesBtn = await until(() => doc.querySelector('#pane .ps-notes-btn'), 4000, 'Notes button');
+    notesBtn.click();
+    await until(() => doc.querySelector('#pane .ps-notes-bar') && !doc.querySelector('#pane .ps-notes-bar').hidden, 3000, 'Notes bar');
+    const viewEl = await until(() => doc.querySelector('#pane [data-view="schema"]'), 4000, 'schema view');
+    const r = viewEl.getBoundingClientRect();
+    viewEl.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    const comp = await until(() => doc.querySelector('#pane .ps-note-composer'), 3000, 'note composer');
+    comp.querySelector('input').value = 'check timing';
+    comp.querySelector('button[type="submit"]').click();
+    const chip = await until(() => $$('#pane .ps-note-chip').find((c) => c.textContent.includes('check timing')), 4000, 'note chip');
+    expect(chip, 'check timing note chip');
+    await until(() => doc.querySelector('#pane [data-view="schema"]')?.shadowRoot?.querySelector('.gz-ann'), 4000, 'annotation layer in preview');
+    chip.querySelector('button').click();
+    await until(() => !$$('#pane .ps-note-chip').some((c) => c.textContent.includes('check timing')), 4000, 'note resolved');
+    notesBtn.click(); // toggle Notes mode off
+  });
+
+  await check('Preview Pointing (Step 31): point on preview and dismiss marker', async () => {
+    await openTab('Preview');
+    const ptBtn = await until(() => doc.querySelector('#pane .ps-point-btn'), 4000, 'Point button');
+    ptBtn.click();
+    const viewEl = await until(() => doc.querySelector('#pane [data-view="schema"]'), 4000, 'schema view');
+    const r = viewEl.getBoundingClientRect();
+    viewEl.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    const marker = await until(() => doc.querySelector('#pane .ps-pointer-marker'), 3000, 'pointer marker');
+    marker.querySelector('.ps-pointer-tag button').click();
+    await until(() => !doc.querySelector('#pane .ps-pointer-marker'), 3000, 'pointer marker dismissed');
+    ptBtn.click();
+  });
+
   await check('change type: a state machine becomes direct input, keeping its drawing', async () => {
     $$('#instances button').find((b) => b.firstChild.textContent === 'smoke-light').click();
     await until(() => doc.querySelector('#instances button.on')?.firstChild?.textContent === 'smoke-light', 6000, 'smoke-light open');
@@ -615,6 +661,48 @@ async function run() {
     await until(() => doc.querySelector('#instances button.on .ps-chip-type')?.textContent === 'Direct input', 6000, 'the chip to say Direct input');
     // (Its drawing is generated from the schematic here, which direct input does the same way.)
     await until(() => tabs().some((t) => /^(Drawing|Schematic)/.test(t)) && !tabs().some((t) => t.startsWith('State machine')), 6000, 'the drawing’s tab and no State machine tab');
+  });
+
+  await check('uploaded .tar editors (Step 28): bundles relative JS imports and CSS from editors/', async () => {
+    const [jsBytes, wasmBytes] = await Promise.all([
+      fetch('../engines/studio/pkg/gizmo_studio.js').then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
+      fetch('../engines/studio/pkg/gizmo_studio_bg.wasm').then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
+    ]);
+    const enc = new TextEncoder();
+    const files = new Map([
+      ['modules/gizmo_studio/gizmo_studio.js', jsBytes],
+      ['modules/gizmo_studio/gizmo_studio_bg.wasm', wasmBytes],
+      ['editors/schem/editor/schem.js', enc.encode("import { greet } from './helper.js';\nexport const cssUrl = new URL('./style.css', import.meta.url).href;\nexport const msg = greet();\n")],
+      ['editors/schem/editor/helper.js', enc.encode("export const greet = () => 'ok-from-tar-editor';\n")],
+      ['editors/schem/editor/style.css', enc.encode(".test { color: red; }\n")],
+    ]);
+    const src = await uploadedPackages('test-tar', files);
+    const ed = src.editors.find((e) => e.id === 'schem');
+    expect(ed && ed.uploaded && ed.moduleUrl.startsWith('blob:'), 'schem editor bundled as blob URL');
+    const mod = await import(ed.moduleUrl);
+    expect(mod.msg === 'ok-from-tar-editor' && mod.cssUrl.startsWith('blob:'), `imported tar editor: ${mod.msg}`);
+  });
+
+  await check('acceptance flows (Step 23): inverter, walkthrough, trace, and DPC figure from scratch', async () => {
+    await newInstance('keyframe-inspector', 'acc-inverter', { from: '/schematics/schema' });
+    await openTab('Preview');
+    await until(() => doc.querySelector('#pane [data-view="schema"]')?.shadowRoot?.querySelector('svg'), 8000, 'acc-inverter preview SVG');
+
+    await newInstance('fsm', 'acc-walkthrough', { from: '/schematics/schema' });
+    await openTab('State machine');
+    await until(() => button('+ State', doc.getElementById('pane')), 4000, '+ State button');
+    button('+ State', doc.getElementById('pane')).click();
+    await until(() => doc.querySelector('#pane .studio-fsm-svg [data-state="s1"]'), 4000, 's1 state added');
+    await openTab('Preview');
+    await until(() => doc.querySelector('#pane [data-view="schema"]')?.shadowRoot?.querySelector('svg'), 8000, 'acc-walkthrough preview SVG');
+
+    await newInstance('trace-player', 'acc-trace', { example: 'inverter' });
+    await openTab('Preview');
+    await until(() => doc.querySelector('#pane [data-view="activity"]'), 8000, 'acc-trace timeline');
+
+    await newInstance('trace-player', 'acc-dpc', { example: 'dpc-sequence1' });
+    await openTab('Preview');
+    await until(() => doc.querySelector('#pane [data-view="activity"]'), 8000, 'acc-dpc timeline');
   });
 
   // Served on a folder (`gizmo studio <folder>`): Studio works on its instances, live.

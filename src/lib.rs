@@ -1,30 +1,39 @@
 //! Johannes' Gizmo Studio: the packages it has built in. The same packages run natively (`gizmo`,
 //! see `main.rs`) and in the hosted Studio's WASM module.
 
+#[cfg(any(feature = "editors", feature = "trace-player"))]
 use gizmo_dpc::package::DpcNetwork;
 use gizmo_package::{Package, Packages};
+#[cfg(feature = "editors")]
 use schem_gizmo::SchemDrawing;
 
 /// A package as Studio has it: its drawing (`/views/schema`) a schematic can also make. A page
 /// runs the drawing as generated, so the exported module leaves that out.
+#[cfg(feature = "editors")]
 fn in_studio(p: Package) -> Package {
-    if cfg!(feature = "editors") {
-        p.component(SchemDrawing::new("schema"))
-    } else {
-        p
-    }
+    p.component(SchemDrawing::new("schema"))
 }
 
 /// … and a dpc network can make its drawing too, and a trace player's trace: that one the page
 /// simulates again when a reader drags input spikes, so the module keeps it. Studio offers the
 /// blog's dpc figures as the trace player's examples.
+#[allow(unused_variables)]
 fn with_network(p: Package, trace: bool) -> Package {
-    let studio = cfg!(feature = "editors");
-    match (trace, studio) {
-        (true, true) => in_studio(p).component(DpcNetwork::drawing_and_trace().with_examples()),
-        (true, false) => p.component(DpcNetwork::drawing_and_trace()),
-        (false, true) => in_studio(p).component(DpcNetwork::drawing()),
-        (false, false) => p,
+    #[cfg(feature = "editors")]
+    {
+        return if trace {
+            in_studio(p).component(DpcNetwork::drawing_and_trace().with_examples())
+        } else {
+            in_studio(p).component(DpcNetwork::drawing())
+        };
+    }
+    #[cfg(not(feature = "editors"))]
+    {
+        #[cfg(feature = "trace-player")]
+        if trace {
+            return p.component(DpcNetwork::trace_only());
+        }
+        p
     }
 }
 
