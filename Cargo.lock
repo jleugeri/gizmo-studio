@@ -59,7 +59,6 @@ dependencies = [
 [[package]]
 name = "gizmo-author"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#8f12b3eda2fe2abe08113df16542074e1d1d4066"
 dependencies = [
  "gizmo-timeline",
 ]
@@ -67,7 +66,6 @@ dependencies = [
 [[package]]
 name = "gizmo-cli"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#8f12b3eda2fe2abe08113df16542074e1d1d4066"
 dependencies = [
  "gizmo-components",
  "gizmo-package",
@@ -78,7 +76,6 @@ dependencies = [
 [[package]]
 name = "gizmo-components"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#8f12b3eda2fe2abe08113df16542074e1d1d4066"
 dependencies = [
  "gizmo-author",
  "gizmo-keyframes",
@@ -91,20 +88,16 @@ dependencies = [
 [[package]]
 name = "gizmo-core"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#8f12b3eda2fe2abe08113df16542074e1d1d4066"
 dependencies = [
  "js-sys",
  "serde",
  "serde_json",
  "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]
 name = "gizmo-dpc"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/dpc-gizmos#995522005ad35a746685a5bf07dddc4b7b673704"
 dependencies = [
  "gizmo-components",
  "gizmo-core",
@@ -118,7 +111,6 @@ dependencies = [
 [[package]]
 name = "gizmo-keyframes"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#8f12b3eda2fe2abe08113df16542074e1d1d4066"
 dependencies = [
  "serde",
  "serde_json",
@@ -127,7 +119,6 @@ dependencies = [
 [[package]]
 name = "gizmo-package"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#8f12b3eda2fe2abe08113df16542074e1d1d4066"
 dependencies = [
  "gizmo-core",
  "js-sys",
@@ -136,14 +127,11 @@ dependencies = [
  "serde_json",
  "serde_path_to_error",
  "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]
 name = "gizmo-player"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#8f12b3eda2fe2abe08113df16542074e1d1d4066"
 dependencies = [
  "gizmo-author",
  "gizmo-components",
@@ -171,7 +159,6 @@ dependencies = [
 [[package]]
 name = "gizmo-timeline"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#8f12b3eda2fe2abe08113df16542074e1d1d4066"
 dependencies = [
  "serde",
  "serde_json",
@@ -269,7 +256,6 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "schem-gizmo"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/schem-gizmo#4e428ad07a2ab36607b771d978268ff4810a4ada"
 dependencies = [
  "gizmo-components",
  "gizmo-package",
@@ -281,7 +267,6 @@ dependencies = [
 [[package]]
 name = "schem-layout"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/schem-gizmo#4e428ad07a2ab36607b771d978268ff4810a4ada"
 dependencies = [
  "serde",
  "serde_json",
@@ -290,7 +275,6 @@ dependencies = [
 [[package]]
 name = "schem-wasm"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/schem-gizmo#4e428ad07a2ab36607b771d978268ff4810a4ada"
 dependencies = [
  "schem-layout",
  "serde",
@@ -408,15 +392,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tokio"
-version = "1.54.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3"
-dependencies = [
- "pin-project-lite",
-]
-
-[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -432,17 +407,6 @@ dependencies = [
  "rustversion",
  "wasm-bindgen-macro",
  "wasm-bindgen-shared",
-]
-
-[[package]]
-name = "wasm-bindgen-futures"
-version = "0.4.80"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5e14e0327cb5368ad60ccb22d04a9827a693c95a926d8d125e9fa39e0baec501"
-dependencies = [
- "js-sys",
- "tokio",
- "wasm-bindgen",
 ]
 
 [[package]]
@@ -475,16 +439,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "web-sys"
-version = "0.3.107"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7d179596ff5ec0f6de4db64d54011bde6289cc49603d3a6e4ce3f329207ab88"
-dependencies = [
- "js-sys",
- "wasm-bindgen",
 ]
 
 [[package]]

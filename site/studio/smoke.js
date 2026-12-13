@@ -719,6 +719,75 @@ async function run() {
     c2.remove();
   });
 
+  await check('Studio UX fixes: fit-to-view stability, notes bar auto-hide, FSM actions, analog trace edit, and single-gizmo Download .tar', async () => {
+    // 1. Fit-to-view stability + Notes bar auto-hide
+    await openTab('Preview');
+    const fig = await until(() => doc.querySelector('#pane figure.gizmo'), 6000, 'preview figure');
+    const sizeSel = doc.querySelector('#pane .ps-preview-bar select');
+    sizeSel.value = 'fit';
+    sizeSel.dispatchEvent(new Event('change'));
+    await wait(300);
+    const w1 = fig.getBoundingClientRect().width;
+    await wait(600);
+    const w2 = fig.getBoundingClientRect().width;
+    expect(Math.abs(w2 - w1) <= 2, `fit-to-view shrank over time: ${w1} -> ${w2}`);
+
+    // 2. Single-gizmo Download .tar vs Download all
+    const activeSlug = doc.querySelector('#instances button.on')?.firstChild?.textContent;
+    const dlAllBtn = doc.getElementById('btnExportAll');
+    expect(dlAllBtn && !dlAllBtn.hidden, 'Download all button visible with multiple instances');
+    const captureDownload = async (btnEl) => {
+      const win = frame.contentWindow;
+      let blob = null;
+      const make = win.URL.createObjectURL;
+      const click = win.HTMLAnchorElement.prototype.click;
+      win.URL.createObjectURL = (b) => ((blob = b), make.call(win.URL, b));
+      win.HTMLAnchorElement.prototype.click = function () { if (!this.download) click.call(this); };
+      try {
+        btnEl.click();
+        await until(() => blob, 8000, 'tar export');
+      } finally {
+        win.URL.createObjectURL = make;
+        win.HTMLAnchorElement.prototype.click = click;
+      }
+      return [...parseTar(await blob.arrayBuffer()).keys()];
+    };
+    const singleNames = await captureDownload(doc.getElementById('btnExport'));
+    const singleSlugs = new Set(singleNames.map((n) => /^instances\/([^/]+)\//.exec(n)?.[1]).filter(Boolean));
+    expect(singleSlugs.size === 1 && singleSlugs.has(activeSlug), `single export slugs: ${[...singleSlugs]}`);
+    const allNames = await captureDownload(dlAllBtn);
+    const allSlugs = new Set(allNames.map((n) => /^instances\/([^/]+)\//.exec(n)?.[1]).filter(Boolean));
+    expect(allSlugs.size > 1, `all export slugs: ${[...allSlugs]}`);
+
+    // 3. FSM + Action and Actions (N) management + empty Notes bar toggle
+    await newInstance('fsm', 'smoke-actions');
+    await openTab('Preview');
+    const nb = await until(() => doc.querySelector('#pane .ps-notes-bar'), 4000, 'notes bar');
+    expect(nb.hidden, `empty notes bar should start hidden (on=${doc.querySelector('#pane .ps-notes-btn')?.className}, text=${nb.textContent})`);
+    doc.querySelector('#pane .ps-notes-btn').click();
+    await until(() => !nb.hidden, 2000, 'notes bar opens in Notes mode');
+    doc.querySelector('#pane .ps-notes-btn').click();
+    await until(() => nb.hidden, 2000, 'empty notes bar hides when Notes mode turns off');
+
+    await openTab('State machine');
+    await until(() => button('+ Action', doc.getElementById('pane')), 4000, '+ Action button');
+    button('+ Action', doc.getElementById('pane')).click();
+    await until(() => doc.querySelector('#side .studio-act-row'), 4000, 'action row in Machine panel');
+    expect(doc.getElementById('side').textContent.includes('Actions (2)'), 'Actions (2) header');
+    doc.querySelector('#side .studio-act-row button[title*="Delete action"]').click();
+    await until(() => doc.getElementById('side').textContent.includes('Actions (1)'), 4000, 'action deleted');
+
+    // 4. Analog trace editing (+ Point & sample row on inverter's v(x) analog channel)
+    await newInstance('trace-player', 'smoke-analog');
+    await openTab('Trace');
+    const vxLane = await until(() => doc.querySelector('#pane .tr-gutter[data-lane="v(x)"]'), 4000, 'v(x) analog lane');
+    vxLane.click();
+    await until(() => button('+ Point', doc.getElementById('side')), 4000, '+ Point button in Channel panel');
+    expect(doc.getElementById('side').textContent.includes('Samples (7)'), 'Samples (7) initially');
+    button('+ Point', doc.getElementById('side')).click();
+    await until(() => doc.getElementById('side').textContent.includes('Samples (8)'), 4000, 'Samples (8) after + Point');
+  });
+
   await check('acceptance flows (Step 23): inverter, walkthrough, trace, and DPC figure from scratch', async () => {
     await newInstance('keyframe-inspector', 'acc-inverter', { from: '/schematics/schema' });
     await openTab('Preview');
