@@ -59,6 +59,7 @@ dependencies = [
 [[package]]
 name = "gizmo-author"
 version = "1.0.0"
+source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
 dependencies = [
  "gizmo-timeline",
 ]
@@ -66,6 +67,7 @@ dependencies = [
 [[package]]
 name = "gizmo-cli"
 version = "1.0.0"
+source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
 dependencies = [
  "gizmo-components",
  "gizmo-package",
@@ -76,6 +78,7 @@ dependencies = [
 [[package]]
 name = "gizmo-components"
 version = "1.0.0"
+source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
 dependencies = [
  "gizmo-author",
  "gizmo-keyframes",
@@ -88,6 +91,7 @@ dependencies = [
 [[package]]
 name = "gizmo-core"
 version = "1.0.0"
+source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
 dependencies = [
  "js-sys",
  "serde",
@@ -98,6 +102,7 @@ dependencies = [
 [[package]]
 name = "gizmo-dpc"
 version = "1.0.0"
+source = "git+https://github.com/jleugeri/dpc-gizmos#1407f0427c3b7917a5bd2c056b68a25e64e8447f"
 dependencies = [
  "gizmo-components",
  "gizmo-core",
@@ -111,6 +116,7 @@ dependencies = [
 [[package]]
 name = "gizmo-keyframes"
 version = "1.0.0"
+source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
 dependencies = [
  "serde",
  "serde_json",
@@ -119,6 +125,7 @@ dependencies = [
 [[package]]
 name = "gizmo-package"
 version = "1.0.0"
+source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
 dependencies = [
  "gizmo-core",
  "js-sys",
@@ -132,6 +139,7 @@ dependencies = [
 [[package]]
 name = "gizmo-player"
 version = "1.0.0"
+source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
 dependencies = [
  "gizmo-author",
  "gizmo-components",
@@ -159,6 +167,7 @@ dependencies = [
 [[package]]
 name = "gizmo-timeline"
 version = "1.0.0"
+source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
 dependencies = [
  "serde",
  "serde_json",
@@ -172,9 +181,9 @@ checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 
 [[package]]
 name = "indexmap"
-version = "2.14.2"
+version = "2.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
+checksum = "79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78"
 dependencies = [
  "equivalent",
  "hashbrown",
@@ -256,6 +265,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "schem-gizmo"
 version = "1.0.0"
+source = "git+https://github.com/jleugeri/schem-gizmo#d2cb6aa7970dc51e294145965bbd61bfd3b213d4"
 dependencies = [
  "gizmo-components",
  "gizmo-package",
@@ -267,6 +277,7 @@ dependencies = [
 [[package]]
 name = "schem-layout"
 version = "1.0.0"
+source = "git+https://github.com/jleugeri/schem-gizmo#d2cb6aa7970dc51e294145965bbd61bfd3b213d4"
 dependencies = [
  "serde",
  "serde_json",
@@ -275,6 +286,7 @@ dependencies = [
 [[package]]
 name = "schem-wasm"
 version = "1.0.0"
+source = "git+https://github.com/jleugeri/schem-gizmo#d2cb6aa7970dc51e294145965bbd61bfd3b213d4"
 dependencies = [
  "schem-layout",
  "serde",
