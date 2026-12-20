@@ -59,7 +59,7 @@ dependencies = [
 [[package]]
 name = "gizmo-author"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
+source = "git+https://github.com/jleugeri/gizmos#d15cf1d50d5cf95179d3da0802879ed32a58e096"
 dependencies = [
  "gizmo-timeline",
 ]
@@ -67,7 +67,7 @@ dependencies = [
 [[package]]
 name = "gizmo-cli"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
+source = "git+https://github.com/jleugeri/gizmos#d15cf1d50d5cf95179d3da0802879ed32a58e096"
 dependencies = [
  "gizmo-components",
  "gizmo-package",
@@ -78,7 +78,7 @@ dependencies = [
 [[package]]
 name = "gizmo-components"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
+source = "git+https://github.com/jleugeri/gizmos#d15cf1d50d5cf95179d3da0802879ed32a58e096"
 dependencies = [
  "gizmo-author",
  "gizmo-keyframes",
@@ -91,7 +91,7 @@ dependencies = [
 [[package]]
 name = "gizmo-core"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
+source = "git+https://github.com/jleugeri/gizmos#d15cf1d50d5cf95179d3da0802879ed32a58e096"
 dependencies = [
  "js-sys",
  "serde",
@@ -116,7 +116,7 @@ dependencies = [
 [[package]]
 name = "gizmo-keyframes"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
+source = "git+https://github.com/jleugeri/gizmos#d15cf1d50d5cf95179d3da0802879ed32a58e096"
 dependencies = [
  "serde",
  "serde_json",
@@ -125,7 +125,7 @@ dependencies = [
 [[package]]
 name = "gizmo-package"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
+source = "git+https://github.com/jleugeri/gizmos#d15cf1d50d5cf95179d3da0802879ed32a58e096"
 dependencies = [
  "gizmo-core",
  "js-sys",
@@ -139,7 +139,7 @@ dependencies = [
 [[package]]
 name = "gizmo-player"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
+source = "git+https://github.com/jleugeri/gizmos#d15cf1d50d5cf95179d3da0802879ed32a58e096"
 dependencies = [
  "gizmo-author",
  "gizmo-components",
@@ -167,7 +167,7 @@ dependencies = [
 [[package]]
 name = "gizmo-timeline"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/gizmos#43d7fbd3af517586c8903e04bd2297887df08176"
+source = "git+https://github.com/jleugeri/gizmos#d15cf1d50d5cf95179d3da0802879ed32a58e096"
 dependencies = [
  "serde",
  "serde_json",
@@ -265,7 +265,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "schem-gizmo"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/schem-gizmo#d2cb6aa7970dc51e294145965bbd61bfd3b213d4"
+source = "git+https://github.com/jleugeri/schem-gizmo#91b81519fb046f0ae1c6880df216f8bb2e407910"
 dependencies = [
  "gizmo-components",
  "gizmo-package",
@@ -277,7 +277,7 @@ dependencies = [
 [[package]]
 name = "schem-layout"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/schem-gizmo#d2cb6aa7970dc51e294145965bbd61bfd3b213d4"
+source = "git+https://github.com/jleugeri/schem-gizmo#91b81519fb046f0ae1c6880df216f8bb2e407910"
 dependencies = [
  "serde",
  "serde_json",
@@ -286,7 +286,7 @@ dependencies = [
 [[package]]
 name = "schem-wasm"
 version = "1.0.0"
-source = "git+https://github.com/jleugeri/schem-gizmo#d2cb6aa7970dc51e294145965bbd61bfd3b213d4"
+source = "git+https://github.com/jleugeri/schem-gizmo#91b81519fb046f0ae1c6880df216f8bb2e407910"
 dependencies = [
  "schem-layout",
  "serde",
