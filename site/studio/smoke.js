@@ -409,7 +409,7 @@ async function run() {
     const btn = (t) => [...fig.querySelectorAll('button')].find((b) => b.textContent === t);
     // The runtime runs only what is on screen; the drawing lives in its view's shadow root.
     fig.scrollIntoView();
-    const drawn = (id) => fig.querySelector('[data-view-kind=svg]')?.shadowRoot?.querySelector(id);
+    const drawn = (id) => (fig.querySelector('[data-view-kind=svg] > .gizmo-view-body')?.shadowRoot || fig.querySelector('[data-view-kind=svg]')?.shadowRoot)?.querySelector(id);
     await until(() => drawn('#red-on'), 8000, 'the exported drawing');
     expect(btn('Start over'), `exported buttons: ${[...fig.querySelectorAll('button')].map((b) => b.textContent).join(', ')}`);
     btn('Press to cross').click();
@@ -633,7 +633,7 @@ async function run() {
     comp.querySelector('button[type="submit"]').click();
     const chip = await until(() => $$('#pane .ps-note-chip').find((c) => c.textContent.includes('check timing')), 4000, 'note chip');
     expect(chip, 'check timing note chip');
-    await until(() => doc.querySelector('#pane [data-view="schema"]')?.shadowRoot?.querySelector('.gz-ann'), 4000, 'annotation layer in preview');
+    await until(() => (doc.querySelector('#pane [data-view="schema"] > .gizmo-view-body')?.shadowRoot || doc.querySelector('#pane [data-view="schema"]')?.shadowRoot)?.querySelector('.gz-ann'), 4000, 'annotation layer in preview');
     chip.querySelector('button').click();
     await until(() => !$$('#pane .ps-note-chip').some((c) => c.textContent.includes('check timing')), 4000, 'note resolved');
     notesBtn.click(); // toggle Notes mode off
@@ -803,7 +803,7 @@ async function run() {
   await check('acceptance flows (Step 23): inverter, walkthrough, trace, and DPC figure from scratch', async () => {
     await newInstance('keyframe-inspector', 'acc-inverter', { from: '/schematics/schema' });
     await openTab('Preview');
-    await until(() => doc.querySelector('#pane [data-view="schema"]')?.shadowRoot?.querySelector('svg'), 8000, 'acc-inverter preview SVG');
+    await until(() => (doc.querySelector('#pane [data-view="schema"] > .gizmo-view-body')?.shadowRoot || doc.querySelector('#pane [data-view="schema"]')?.shadowRoot)?.querySelector('svg'), 8000, 'acc-inverter preview SVG');
 
     await newInstance('fsm', 'acc-walkthrough', { from: '/schematics/schema' });
     await openTab('State machine');
@@ -811,7 +811,7 @@ async function run() {
     button('+ State', doc.getElementById('pane')).click();
     await until(() => doc.querySelector('#pane .studio-fsm-svg [data-state="s1"]'), 4000, 's1 state added');
     await openTab('Preview');
-    await until(() => doc.querySelector('#pane [data-view="schema"]')?.shadowRoot?.querySelector('svg'), 8000, 'acc-walkthrough preview SVG');
+    await until(() => (doc.querySelector('#pane [data-view="schema"] > .gizmo-view-body')?.shadowRoot || doc.querySelector('#pane [data-view="schema"]')?.shadowRoot)?.querySelector('svg'), 8000, 'acc-walkthrough preview SVG');
 
     await newInstance('trace-player', 'acc-trace', { example: 'inverter' });
     await openTab('Preview');
@@ -830,7 +830,7 @@ async function run() {
     const sel = walkRow.querySelector('select.kb-sel');
     const opts = [...sel.options].map((o) => o.value);
     expect(opts.includes('green') && opts.includes('crossings'), `missing fsm signals in Key bindings: ${opts.join(', ')}`);
-    const walkEl = () => doc.querySelector('#pane [data-view="schema"]')?.shadowRoot?.querySelector('#walk');
+    const walkEl = () => (doc.querySelector('#pane [data-view="schema"] > .gizmo-view-body')?.shadowRoot || doc.querySelector('#pane [data-view="schema"]')?.shadowRoot)?.querySelector('#walk');
     await until(() => walkEl(), 4000, '#walk in preview');
     expect(Number(walkEl().getAttribute('opacity')) < 0.5, 'walk should start off in go state');
     sel.value = 'green';
