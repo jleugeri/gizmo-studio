@@ -842,32 +842,49 @@ async function run() {
     expect(tpRow.querySelector('select.kb-sel').options.length >= 2, 'trace-player Key bindings dropdown populated');
   });
 
-  await check('Arrange mode: side-by-side grid, columns edit, Float over nest, and Put in grid', async () => {
+  await check('Arrange mode: side-by-side grid, columns edit, Float over nest, canvas expansion, and Put in grid', async () => {
     await newInstance('trace-player', 'smoke-arrange', { example: 'inverter' });
     await openTab('Preview');
     await until(() => doc.querySelector('#pane [data-view="activity"]'), 8000, 'arrange initial preview');
-    const editModeBtn = await until(() => button('Edit layout & controls', doc.querySelector('#pane .ps-preview-bar')), 4000, 'Edit layout & controls button');
+    const editModeBtn = await until(() => button('Edit layout', doc.querySelector('#pane .ps-preview-bar')), 4000, 'Edit layout button');
     editModeBtn.click();
     const gridBtn = await until(() => button('Side-by-side grid', doc.querySelector('#pane .ps-arrange-bar')), 4000, 'Side-by-side grid button');
     gridBtn.click();
-    await until(() => doc.querySelector('#pane figure.gizmo > .gizmo-box[data-layout-path="/layout"]')?.style.display === 'grid', 4000, 'grid root in preview');
+    await until(() => doc.querySelector('#pane figure.gizmo .gizmo-box[data-layout-path="/layout"]')?.style.display === 'grid', 4000, 'grid root in preview');
     const colInput = await until(() => doc.querySelector('#pane .ps-arrange-bar input[placeholder="1fr 1fr"]'), 4000, 'Columns input');
     colInput.value = '2fr 3fr';
     colInput.dispatchEvent(new Event('change', { bubbles: true }));
-    await until(() => doc.querySelector('#pane figure.gizmo > .gizmo-box[data-layout-path="/layout"]')?.style.gridTemplateColumns === '2fr 3fr', 4000, 'updated grid columns');
+    await until(() => doc.querySelector('#pane figure.gizmo .gizmo-box[data-layout-path="/layout"]')?.style.gridTemplateColumns === '2fr 3fr', 4000, 'updated grid columns');
     const actFrame = await until(() => doc.querySelector('#pane .ps-arrange-frame[data-path="/layout/children/1"]'), 4000, 'activity grid frame');
     actFrame.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }));
     actFrame.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }));
     const floatBtn = await until(() => button('Float over schema', doc.querySelector('#pane .ps-arrange-bar')), 4000, 'Float over schema button');
     floatBtn.click();
     await until(() => doc.querySelector('#pane figure.gizmo [data-view="schema"] [data-view="activity"]'), 4000, 'activity nested inside schema');
+    const schemaBox = doc.querySelector('#pane figure.gizmo [data-view="schema"]');
+    expect(getComputedStyle(schemaBox).overflow === 'visible', 'parent view allows nested overflow');
+    // Drag the nested inset past the bottom-right edge and verify .gizmo-stage expands its padding.
+    const nestedFrame = await until(() => {
+      const f = doc.querySelector('#pane .ps-arrange-frame[data-path="/layout/children/0"]');
+      return f && f.getBoundingClientRect().height > 20 ? f : null;
+    }, 6000, 'nested activity frame');
+    const nr = nestedFrame.getBoundingClientRect();
+    nestedFrame.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 2, clientX: nr.left + 8, clientY: nr.top + 8 }));
+    nestedFrame.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 2, clientX: nr.left + 128, clientY: nr.top + 108 }));
+    nestedFrame.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, clientX: nr.left + 128, clientY: nr.top + 108 }));
+    await until(() => {
+      const stage = doc.querySelector('#pane figure.gizmo .gizmo-stage');
+      if (!stage) return false;
+      const cs = getComputedStyle(stage);
+      return parseFloat(cs.paddingRight) > 5 && parseFloat(cs.paddingBottom) > 5;
+    }, 5000, 'stage padding expanded for overhanging nested view');
     const putBtn = await until(() => button('Put in grid', doc.querySelector('#pane .ps-arrange-bar')), 4000, 'Put in grid button');
     putBtn.click();
-    await until(() => doc.querySelector('#pane figure.gizmo > .gizmo-box[data-layout-path="/layout"]')?.style.display === 'grid', 4000, 'back in grid');
+    await until(() => doc.querySelector('#pane figure.gizmo .gizmo-box[data-layout-path="/layout"]')?.style.display === 'grid', 4000, 'back in grid');
     button('Preview', doc.querySelector('#pane .ps-preview-bar')).click();
   });
 
-  await check('Bind clicks: wire schematic component to FSM action from Preview', async () => {
+  await check('Edit controls: wire schematic component to FSM action from Preview', async () => {
     await newInstance('fsm', 'smoke-bind-clicks', { from: '/schematics/schema' });
     await openTab('State machine');
     await until(() => button('+ State', doc.getElementById('pane')), 4000, '+ State button');
@@ -876,8 +893,7 @@ async function run() {
     await openTab('Preview');
     const schemaSvg = () => doc.querySelector('#pane [data-view="schema"] > .gizmo-view-body')?.shadowRoot?.querySelector('svg');
     await until(() => schemaSvg()?.querySelector('[data-comp]'), 8000, 'schematic component in Preview');
-    button('Edit layout & controls', doc.querySelector('#pane .ps-preview-bar')).click();
-    (await until(() => button('Bind clicks', doc.querySelector('#pane .ps-preview-bar')), 4000, 'Bind clicks sub-mode')).click();
+    button('Edit controls', doc.querySelector('#pane .ps-preview-bar')).click();
     const targetComp = schemaSvg().querySelector('[data-comp]');
     const compId = targetComp.getAttribute('data-comp');
     targetComp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, button: 0, pointerId: 1 }));
