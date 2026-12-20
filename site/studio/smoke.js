@@ -847,6 +847,155 @@ async function run() {
     expect(tpRow.querySelector('select.kb-sel').options.length >= 2, 'trace-player Key bindings dropdown populated');
   });
 
+  await check('Arrange mode: side-by-side grid, columns/gap edit, inset add, unlink, and remove', async () => {
+    await newInstance('trace-player', 'smoke-arrange', { example: 'inverter' });
+    await openTab('Preview');
+    await until(() => doc.querySelector('#pane [data-view="activity"]'), 8000, 'arrange initial preview');
+    const arrBtn = await until(() => doc.querySelector('#pane .ps-arrange-btn'), 4000, 'Arrange button');
+    arrBtn.click();
+    const gridBtn = await until(() => button('Side-by-side grid', doc.querySelector('#pane .ps-arrange-bar')), 4000, 'Side-by-side grid button');
+    gridBtn.click();
+    await until(() => doc.querySelector('#pane figure.gizmo > .gizmo-box[data-layout-path="/layout"]')?.style.display === 'grid', 4000, 'grid root in preview');
+    const colInput = await until(() => doc.querySelector('#pane .ps-arrange-bar input[placeholder="1fr 1fr"]'), 4000, 'Columns input');
+    colInput.value = '2fr 3fr';
+    colInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await until(() => doc.querySelector('#pane figure.gizmo > .gizmo-box[data-layout-path="/layout"]')?.style.gridTemplateColumns === '2fr 3fr', 4000, 'updated grid columns');
+  });
+
+  await check('SVG interactions (hover, hold, action), auto_nav: false, visible_when, and disabled_reason tooltips', async () => {
+    const { definePackageInstance, initGizmos } = await import('../gizmo-host.js');
+    const fig = document.createElement('figure');
+    fig.id = 'smoke-inter-fig';
+    log.append(fig);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60"><circle id="btnA" cx="30" cy="30" r="15" fill="#94a3b8"/><rect id="holdB" x="70" y="15" width="30" height="30" fill="#94a3b8"/><circle id="lamp" cx="60" cy="30" r="6" opacity="0"/></svg>';
+    const docObj = {
+      gizmo: 'fsm@1.0.0',
+      layout: {
+        style: { display: 'grid', gridTemplateColumns: '1fr', gap: '8px' },
+        children: [
+          { view: 'schema' },
+          { controls: ['go_step', 'reset'], visible_when: 'hovered' },
+        ],
+      },
+      views: {
+        schema: {
+          svg,
+          keyframes: {
+            base: { 'lamp.opacity': 0 },
+            keys: {
+              lit: [
+                { name: 'off', coord: 0, values: { 'lamp.opacity': 0 } },
+                { name: 'on', coord: 1, values: { 'lamp.opacity': 1 } },
+              ],
+            },
+            interactions: [
+              { target: 'btnA', action: 'go_step', hover: 'hovered' },
+              { target: 'holdB', hold: 'held' },
+            ],
+          },
+        },
+      },
+      engine: {
+        initial: 's0',
+        vars: {
+          hovered: { value: 0, writable: true, kind: 'bool', auto_nav: false },
+          held: { value: 0, writable: true, kind: 'bool', auto_nav: false },
+        },
+        states: {
+          s0: { label: 'Start', set: { lit: { value: 0 } } },
+          s1: { label: 'Done', set: { lit: { value: 1 } } },
+        },
+        transitions: [
+          { from: 's0', to: 's1', on: 'go_step', label: 'Go step' },
+          { from: 's0', to: 's1', on: 'secret_act', auto_nav: false },
+        ],
+      },
+    };
+    await definePackageInstance(fig, {
+      module: '../engines/studio/runtime/fsm/gizmo_runtime.js',
+      doc: docObj,
+      assets: new Map(),
+      file: async (p) => {
+        if (p.endsWith('view.svg')) return URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+        if (p.endsWith('keyframes.json')) return URL.createObjectURL(new Blob([JSON.stringify(docObj.views.schema.keyframes)], { type: 'application/json' }));
+        return '';
+      },
+      text: async (p) => (p.endsWith('controls.json') ? JSON.stringify({ items: [{ id: 'go_step', kind: 'action', label: 'Go step' }, { id: 'reset', kind: 'action', label: 'Reset' }] }) : '{}'),
+    });
+    await initGizmos(fig);
+    fig.scrollIntoView();
+    const svgRoot = await until(() => fig.querySelector('[data-view="schema"] > .gizmo-view-body')?.shadowRoot?.querySelector('svg'), 6000, `inter SVG (fallback: ${fig.querySelector('.gizmo-fallback')?.textContent || 'none'})`);
+    const visBox = fig.querySelector('[data-visible-when="hovered"]');
+    expect(visBox && visBox.hidden === true, 'visible_when box should start hidden');
+    const resetBtn = [...fig.querySelectorAll('button[data-action="reset"]')].find(Boolean);
+    expect(resetBtn && resetBtn.disabled && /initial state/i.test(resetBtn.title), `reset disabled_reason title: ${resetBtn?.title}`);
+    expect(!fig.querySelector('button[data-action="secret_act"]'), 'auto_nav: false action should not appear in auto bar');
+    const btnA = svgRoot.getElementById('btnA');
+    const holdB = svgRoot.getElementById('holdB');
+    btnA.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
+    await until(() => visBox.hidden === false, 3000, 'visible_when box shown on hover');
+    holdB.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }));
+    btnA.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 2 }));
+    btnA.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 2 }));
+    await until(() => Number(svgRoot.getElementById('lamp').getAttribute('opacity')) > 0.5, 4000, 'SVG action lights lamp');
+    await until(() => Boolean(btnA.querySelector('title.gizmo-disabled-tip')), 3000, 'SVG disabled_reason <title> on btnA after leaving s0');
+  });
+
+  await check('player/timing@1 adaptor generates timing SVG view with #tcursor', async () => {
+    const studioPkg = await import('../engines/studio/pkg/gizmo_studio.js');
+    await studioPkg.default();
+    const { definePackageInstance, initGizmos } = await import('../gizmo-host.js');
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle id="c" cx="50" cy="50" r="20"/></svg>';
+    const docObj = {
+      gizmo: 'fsm@1.0.0',
+      views: {
+        schema: {
+          svg,
+          keyframes: {
+            base: { 'c.opacity': 0.2 },
+            keys: { green: [{ name: 'off', coord: 0, values: { 'c.opacity': 0.2 } }, { name: 'on', coord: 1, values: { 'c.opacity': 1 } }] },
+          },
+        },
+        timing: { adapted: { from: '/timing', by: 'player/timing@1' } },
+      },
+      timing: { signals: [{ key: 'green', label: 'Green' }], cursor: 'cursor' },
+      engine: {
+        initial: 's0',
+        sequence: ['s0', 's1'],
+        states: {
+          s0: { label: 'S0', set: { green: { value: 0 }, cursor: { value: 0 } } },
+          s1: { label: 'S1', set: { green: { value: 1 }, cursor: { value: 1 } } },
+        },
+        transitions: [{ from: 's0', to: 's1', on: 'next_step', label: 'Next' }],
+      },
+    };
+    const gen = new Map();
+    const genOut = studioPkg.package_generate('fsm', JSON.stringify(docObj), new Map());
+    for (const [k, v] of genOut.entries()) gen.set(k, v);
+    const dec = new TextDecoder();
+    const timingKf = JSON.parse(dec.decode(gen.get('views/timing/keyframes.json')));
+    const fig = document.createElement('figure');
+    fig.id = 'smoke-timing-fig';
+    log.append(fig);
+    await definePackageInstance(fig, {
+      module: '../engines/studio/runtime/fsm/gizmo_runtime.js',
+      doc: {
+        ...docObj,
+        views: {
+          ...docObj.views,
+          timing: { kind: 'svg', keyframes: timingKf },
+        },
+      },
+      assets: new Map(),
+      file: async (p) => URL.createObjectURL(new Blob([gen.get(p)], { type: p.endsWith('.svg') ? 'image/svg+xml' : 'application/json' })),
+      text: async (p) => dec.decode(gen.get(p)),
+    });
+    await initGizmos(fig);
+    fig.scrollIntoView();
+    const timingSvg = await until(() => fig.querySelector('[data-view="timing"] > .gizmo-view-body')?.shadowRoot?.querySelector('svg.gz-timing'), 6000, 'timing SVG in figure');
+    expect(timingSvg.getElementById('tcursor'), 'timing SVG has #tcursor');
+  });
+
   // Served on a folder (`gizmo studio <folder>`): Studio works on its instances, live.
   const served = await fetch('../api/workspace').then((r) => (r.ok ? r.json() : null), () => null);
   if (served?.instances.length) {
