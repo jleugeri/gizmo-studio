@@ -542,7 +542,7 @@ async function run() {
     await until(() => $$('#pane .gizmo *').some((e) => e.shadowRoot?.querySelector('[data-mark^="marker:"]')), 6000, 'the marker in the preview');
   });
 
-  await check('multi-view linking: view badge, view selection highlights tabs, and edit in place', async () => {
+  await check('multi-view linking: view badge and view selection highlights tabs', async () => {
     await openTab('Trace');
     const badge = await until(() => doc.querySelector('#pane .ps-views-badge'), 4000, 'Views badge in Trace header');
     expect(/Drawing/.test(badge.textContent) && /Timeline/.test(badge.textContent), `badge: ${badge.textContent}`);
@@ -550,11 +550,6 @@ async function run() {
     const tlPill = await until(() => doc.querySelector('#pane .ps-view-pills button[data-slot="activity"]'), 4000, 'Timeline view pill');
     tlPill.click();
     await until(() => $$('#tabs button.ps-tab-selected').some((b) => b.textContent.startsWith('Trace')), 3000, 'Trace tab highlighted');
-    const editBtn = doc.querySelector('#pane .ps-edit-inplace');
-    editBtn.click();
-    await until(() => doc.querySelector('#pane .ps-inplace .tr-wrap'), 4000, 'Trace editor mounted in place');
-    button('Close', doc.querySelector('#pane .ps-inplace')).click();
-    await until(() => doc.querySelector('#pane .ps-inplace')?.hidden, 3000, 'in-place drawer closed');
   });
 
   await check('dpc morphology and simulation pair together on a trace player', async () => {
@@ -847,12 +842,12 @@ async function run() {
     expect(tpRow.querySelector('select.kb-sel').options.length >= 2, 'trace-player Key bindings dropdown populated');
   });
 
-  await check('Arrange mode: side-by-side grid, columns/gap edit, inset add, unlink, and remove', async () => {
+  await check('Arrange mode: side-by-side grid, columns edit, Float over nest, and Put in grid', async () => {
     await newInstance('trace-player', 'smoke-arrange', { example: 'inverter' });
     await openTab('Preview');
     await until(() => doc.querySelector('#pane [data-view="activity"]'), 8000, 'arrange initial preview');
-    const arrBtn = await until(() => doc.querySelector('#pane .ps-arrange-btn'), 4000, 'Arrange button');
-    arrBtn.click();
+    const editModeBtn = await until(() => button('Edit layout & controls', doc.querySelector('#pane .ps-preview-bar')), 4000, 'Edit layout & controls button');
+    editModeBtn.click();
     const gridBtn = await until(() => button('Side-by-side grid', doc.querySelector('#pane .ps-arrange-bar')), 4000, 'Side-by-side grid button');
     gridBtn.click();
     await until(() => doc.querySelector('#pane figure.gizmo > .gizmo-box[data-layout-path="/layout"]')?.style.display === 'grid', 4000, 'grid root in preview');
@@ -860,6 +855,40 @@ async function run() {
     colInput.value = '2fr 3fr';
     colInput.dispatchEvent(new Event('change', { bubbles: true }));
     await until(() => doc.querySelector('#pane figure.gizmo > .gizmo-box[data-layout-path="/layout"]')?.style.gridTemplateColumns === '2fr 3fr', 4000, 'updated grid columns');
+    const actFrame = await until(() => doc.querySelector('#pane .ps-arrange-frame[data-path="/layout/children/1"]'), 4000, 'activity grid frame');
+    actFrame.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }));
+    actFrame.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }));
+    const floatBtn = await until(() => button('Float over schema', doc.querySelector('#pane .ps-arrange-bar')), 4000, 'Float over schema button');
+    floatBtn.click();
+    await until(() => doc.querySelector('#pane figure.gizmo [data-view="schema"] [data-view="activity"]'), 4000, 'activity nested inside schema');
+    const putBtn = await until(() => button('Put in grid', doc.querySelector('#pane .ps-arrange-bar')), 4000, 'Put in grid button');
+    putBtn.click();
+    await until(() => doc.querySelector('#pane figure.gizmo > .gizmo-box[data-layout-path="/layout"]')?.style.display === 'grid', 4000, 'back in grid');
+    button('Preview', doc.querySelector('#pane .ps-preview-bar')).click();
+  });
+
+  await check('Bind clicks: wire schematic component to FSM action from Preview', async () => {
+    await newInstance('fsm', 'smoke-bind-clicks', { from: '/schematics/schema' });
+    await openTab('State machine');
+    await until(() => button('+ State', doc.getElementById('pane')), 4000, '+ State button');
+    button('+ State', doc.getElementById('pane')).click();
+    await until(() => doc.querySelector('#pane .studio-fsm-svg [data-state="s1"]'), 4000, 's1 state added');
+    await openTab('Preview');
+    const schemaSvg = () => doc.querySelector('#pane [data-view="schema"] > .gizmo-view-body')?.shadowRoot?.querySelector('svg');
+    await until(() => schemaSvg()?.querySelector('[data-comp]'), 8000, 'schematic component in Preview');
+    button('Edit layout & controls', doc.querySelector('#pane .ps-preview-bar')).click();
+    (await until(() => button('Bind clicks', doc.querySelector('#pane .ps-preview-bar')), 4000, 'Bind clicks sub-mode')).click();
+    const targetComp = schemaSvg().querySelector('[data-comp]');
+    const compId = targetComp.getAttribute('data-comp');
+    targetComp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, button: 0, pointerId: 1 }));
+    const bindBtn = await until(() => button('Bind', doc.querySelector('#pane .ps-arrange-bar:not([hidden])')), 4000, `Bind button for ${compId}`);
+    const nameIn = doc.querySelector('#pane .ps-arrange-bar:not([hidden]) input[list="ps-bind-dl"]');
+    nameIn.value = 'next';
+    nameIn.dispatchEvent(new Event('change', { bubbles: true }));
+    bindBtn.click();
+    await until(() => doc.querySelector('#pane .ps-bind-badge'), 4000, 'bind badge overlay');
+    button('Preview', doc.querySelector('#pane .ps-preview-bar')).click();
+    await until(() => schemaSvg()?.querySelector(`[data-comp="${CSS.escape(compId)}"].gizmo-interactive`), 6000, 'component becomes .gizmo-interactive in Preview');
   });
 
   await check('SVG interactions (hover, hold, action), auto_nav: false, visible_when, and disabled_reason tooltips', async () => {
